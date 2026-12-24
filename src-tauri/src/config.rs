@@ -24,6 +24,10 @@ pub struct Settings {
     pub change_wallpaper: bool,
     pub change_lock: bool,
     pub same_image: bool,
+    /// Nguồn trên mạng: tắt cho tới khi người dùng bật.
+    pub bing: bool,
+    pub wallhaven: bool,
+    pub wallhaven_topic: String,
 }
 
 impl Default for Settings {
@@ -33,15 +37,22 @@ impl Default for Settings {
             change_wallpaper: true,
             change_lock: true,
             same_image: false,
+            bing: false,
+            wallhaven: false,
+            wallhaven_topic: String::new(),
         }
     }
 }
 
 impl Config {
+    /// Mọi thư mục để bốc ảnh, gồm cả ảnh đã tải từ các nguồn đang bật.
     pub fn folders(&self) -> Vec<String> {
-        self.folders
+        let mut all = self
+            .folders
             .clone()
-            .unwrap_or_else(crate::platform::default_folders)
+            .unwrap_or_else(crate::platform::default_folders);
+        all.extend(crate::online::enabled_folders(&self.settings));
+        all
     }
 }
 
@@ -117,4 +128,12 @@ pub fn load_state() -> Result<State> {
 
 pub fn save_state(state: &State) -> Result<()> {
     write("state.json", state)
+}
+
+pub fn load_online() -> Result<crate::online::Status> {
+    Ok(read("online.json")?.unwrap_or_default())
+}
+
+pub fn save_online(status: &crate::online::Status) -> Result<()> {
+    write("online.json", status)
 }

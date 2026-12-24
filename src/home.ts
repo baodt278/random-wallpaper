@@ -1,8 +1,8 @@
-import { reveal, setAutostart, setLockSupport, shuffle } from "./actions";
+import { download, reveal, setAutostart, setLockSupport, setSource, shuffle } from "./actions";
 import { thumb, type Target } from "./api";
-import { h, icon } from "./dom";
+import { formatTime, h, icon } from "./dom";
 import { tr } from "./i18n";
-import { changed, store } from "./store";
+import { changed, onlineSources, store } from "./store";
 import { check } from "./ui";
 
 const fileName = (path: string) => path.split(/[\\/]/).pop()!;
@@ -56,6 +56,30 @@ function lockNotice() {
   );
 }
 
+/** Bật nguồn ảnh trên mạng. Ảnh tải sẵn về máy nên lúc đổi ảnh không cần mạng. */
+function onlineOptions() {
+  const s = store.settings;
+  const row = (id: "bing" | "wallhaven", text: string, ...extra: Node[]) => {
+    const c = check(text, s[id]);
+    c.input.disabled = store.downloading;
+    c.input.addEventListener("change", () => void setSource(id, c.input.checked));
+    const { at, error } = store.online[id];
+    const note = !s[id] || store.downloading ? "" : error ? error : at ? tr(`Last download ${formatTime(at)}`, `Tải gần nhất ${formatTime(at)}`) : "";
+    return h("div", { class: "source" }, c.el, ...(s[id] ? extra : []), note && h("small", { class: error ? "error-text" : "muted" }, note));
+  };
+  const topic = h("input", { value: s.wallhavenTopic, disabled: store.downloading, placeholder: tr("Topic: mountain, space, city…", "Chủ đề tiếng Anh: mountain, space…"), "aria-label": tr("Topic", "Chủ đề"), spellcheck: false, maxLength: 80 });
+  topic.addEventListener("change", () => ((s.wallhavenTopic = topic.value.trim()), void download()));
+  return h(
+    "div",
+    { class: "options" },
+    h("b", { class: "with-icon" }, icon("globe", 17), tr("Free pictures from the web", "Ảnh miễn phí trên mạng")),
+    row("bing", tr("Bing: a new landscape every day", "Bing: mỗi ngày một ảnh phong cảnh mới")),
+    row("wallhaven", tr("Wallhaven: random wallpapers", "Wallhaven: hình nền ngẫu nhiên"), topic),
+    onlineSources.some(([id]) => s[id]) &&
+      h("div", {}, h("button", { disabled: store.downloading, onclick: () => void download() }, store.downloading ? tr("Downloading…", "Đang tải…") : tr("Download new pictures", "Tải ảnh mới"))),
+  );
+}
+
 export function homePage() {
   const el = h("div", { class: "page home" });
   function paint() {
@@ -88,6 +112,7 @@ export function homePage() {
         option(tr("Use the same picture for both", "Dùng chung một ảnh cho cả hai"), s.sameImage, (on) => ((s.sameImage = on), changed())),
         removable && h("div", {}, h("button", { onclick: () => void setLockSupport(false) }, tr("Remove the lock screen extension", "Gỡ tiện ích màn hình khoá"))),
       ),
+      onlineOptions(),
     );
   }
   return { el, paint };

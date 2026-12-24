@@ -1,15 +1,15 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { addFolder, removeFolder, reveal, shuffle } from "./actions";
+import { addFolder, removeFolder, reveal, setSource, shuffle } from "./actions";
 import { thumb } from "./api";
 import { appearanceFields, applyAppearance } from "./appearance";
 import { formatTime, h, icon, type IconName } from "./dom";
 import { homePage } from "./home";
 import { live, tr, type Text } from "./i18n";
 import { allImages, libraryPage, type View } from "./library";
-import { changed, flush, loadStore, onChange, rescan, store } from "./store";
+import { changed, flush, loadStore, onChange, rescan, sourceOf, store } from "./store";
 import "./style.css";
 import "./looks.css";
-import { attempt, field, menu, modal } from "./ui";
+import { attempt, field, menu, modal, type MenuItem } from "./ui";
 
 let page: "home" | "library" = "home";
 let view: View = "all";
@@ -99,18 +99,22 @@ async function start() {
     const skipped = new Set(store.skipped);
     tree.replaceChildren(
       node("all", "images", tr("All pictures", "Tất cả ảnh"), images.length),
-      ...store.library.map((f) =>
-        node(f.path, "folder", f.path.split(/[\\/]/).filter(Boolean).pop() ?? f.path, f.images.length, {
+      ...store.library.map((f) => {
+        const source = sourceOf(f.path);
+        const remove: MenuItem = source
+          ? { label: tr("Turn off this source", "Tắt nguồn này"), icon: "close", run: () => void setSource(source[0], false) }
+          : { label: tr("Remove from list…", "Bỏ khỏi danh sách…"), icon: "trash", danger: true, run: () => void attempt(() => removeFolder(f.path)) };
+        return node(f.path, source ? "globe" : "folder", source?.[1] ?? f.path.split(/[\\/]/).filter(Boolean).pop() ?? f.path, f.images.length, {
           class: f.exists ? "" : " missing",
           title: f.exists ? f.path : tr(`${f.path}\nFolder not found`, `${f.path}\nKhông tìm thấy thư mục`),
           oncontextmenu: (e: MouseEvent) =>
             menu(e, [
               { label: tr("Open folder", "Mở thư mục"), icon: "folder", disabled: !f.exists, run: () => void reveal(f.path) },
               "-",
-              { label: tr("Remove from list…", "Bỏ khỏi danh sách…"), icon: "trash", danger: true, run: () => void attempt(() => removeFolder(f.path)) },
+              remove,
             ]),
-        }),
-      ),
+        });
+      }),
       node("skipped", "skip", tr("Never picked", "Không chọn"), images.filter((i) => skipped.has(i.path)).length),
     );
   }
@@ -131,7 +135,7 @@ async function start() {
 
   function paint() {
     paintBackdrop();
-    if (view !== "all" && view !== "skipped" && !store.folders.includes(view)) view = "all";
+    if (view !== "all" && view !== "skipped" && !store.library.some((f) => f.path === view)) view = "all";
     tabs.home.classList.toggle("on", page === "home");
     tabs.library.classList.toggle("on", page === "library");
     home.el.hidden = page !== "home";

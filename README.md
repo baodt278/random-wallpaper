@@ -9,7 +9,7 @@ Mỗi lần mở máy là một ảnh nền và một ảnh khoá mới, bốc n
 **Ubuntu**
 
 ```bash
-sudo apt install "./Random Wallpaper_0.1.0_amd64.deb"
+sudo apt install "./Random Wallpaper_0.2.0_amd64.deb"
 ```
 
 Mở **Random Wallpaper**, bấm **Cài tiện ích** ở tab Đang dùng, rồi đăng xuất và đăng nhập lại một lần. GNOME 50 không cho đặt ảnh khoá riêng, nó luôn lấy ảnh nền làm mờ; tiện ích nhỏ đi kèm sửa đúng chỗ đó.
@@ -21,6 +21,7 @@ Mở **Random Wallpaper**, bấm **Cài tiện ích** ở tab Đang dùng, rồi
 - Bật/tắt **Tự đổi ảnh mỗi khi mở máy**, chọn đổi ảnh nền, ảnh khoá, hay dùng chung một ảnh.
 - **Thêm thư mục** để dùng ảnh của bạn, tính cả thư mục con. Lúc đầu app dùng bộ ảnh có sẵn của hệ điều hành.
 - Mỗi ảnh được dùng một lần rồi mới lặp lại.
+- **Ảnh miễn phí trên mạng** (tắt sẵn): Bing có ảnh phong cảnh mới mỗi ngày, Wallhaven có hình nền theo chủ đề bạn gõ (tiếng Anh). Ảnh được tải sẵn về máy, mỗi ngày một lần, giữ tối đa 40 ảnh mỗi nguồn. Ảnh thuộc bản quyền của tác giả, chỉ nên dùng làm hình nền cá nhân.
 - Bấm vào ảnh trong **Thư viện** để đặt làm ảnh nền, ảnh khoá, hoặc không bao giờ chọn ảnh đó.
 - Bảy kiểu giao diện: Classic, Modern, Flat, Claude, Glass, Windows, Ubuntu; mỗi kiểu có sáng và tối.
 
@@ -37,9 +38,10 @@ Mở **Random Wallpaper**, bấm **Cài tiện ích** ở tab Đang dùng, rồi
 | --- | --- | --- |
 | Cài đặt, trạng thái | `~/.config/random-wallpaper/` | `%APPDATA%\random-wallpaper\` |
 | Ảnh thu nhỏ | `~/.cache/random-wallpaper/` | `%LOCALAPPDATA%\random-wallpaper\` |
+| Ảnh tải từ mạng | `~/.local/share/random-wallpaper/` | `%LOCALAPPDATA%\random-wallpaper\` |
 | Chạy lúc đăng nhập | `~/.config/autostart/random-wallpaper.desktop` | `HKCU\...\CurrentVersion\Run` |
 
-App không kết nối mạng.
+App chỉ kết nối mạng khi bạn bật Bing hoặc Wallhaven, và chỉ gửi đi chủ đề bạn gõ.
 
 ## Phát triển
 

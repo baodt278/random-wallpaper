@@ -1,6 +1,6 @@
 [package]
 name = "random-wallpaper"
-version = "0.1.0"
+version = "0.2.0"
 description = "Random wallpaper and lock screen picture at every login, for Ubuntu and Windows 11"
 edition = "2021"
 
@@ -19,6 +19,7 @@ dirs = "6"
 fastrand = "2"
 tempfile = "3"
 percent-encoding = "2"
+ureq = "2"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "bmp"] }
 
 [target.'cfg(unix)'.dependencies]

@@ -1,4 +1,4 @@
-import { api, type Environment, type Folder, type State } from "./api";
+import { api, type Environment, type Folder, type OnlineSource, type OnlineStatus, type State } from "./api";
 import type { Look } from "./appearance";
 import { setLang, tr, type Lang } from "./i18n";
 import { toast } from "./ui";
@@ -14,6 +14,10 @@ const defaults = {
   changeWallpaper: true,
   changeLock: true,
   sameImage: false,
+  /** Nguồn trên mạng: tắt cho tới khi người dùng bật. */
+  bing: false,
+  wallhaven: false,
+  wallhavenTopic: "",
 };
 export type Settings = typeof defaults;
 
@@ -24,6 +28,8 @@ export const store = {
   settings: { ...defaults },
   env: {} as Environment,
   state: { wallpaper: null, lock: null, changedAt: 0, error: null } as State,
+  online: { bing: { at: 0, error: null }, wallhaven: { at: 0, error: null } } as OnlineStatus,
+  downloading: false,
   /** Kết quả quét các thư mục, theo đúng thứ tự `folders`. */
   library: [] as Folder[],
 };
@@ -40,6 +46,7 @@ export async function loadStore() {
   Object.assign(store.settings, c.settings);
   applyLang();
   store.state = await api.state();
+  store.online = await api.onlineStatus();
   // Đổi ảnh khi mở máy là việc chính của ứng dụng, nên bật sẵn từ lần mở đầu tiên.
   if (first) {
     store.env.autostart = await api.setAutostart(true).catch(() => false);
@@ -47,8 +54,16 @@ export async function loadStore() {
   }
 }
 
+export const onlineSources: [OnlineSource, string][] = [
+  ["bing", "Bing"],
+  ["wallhaven", "Wallhaven"],
+];
+/** Tên nguồn nếu đây là thư mục ảnh tải về, không thì undefined. */
+export const sourceOf = (path: string) => onlineSources.find(([id]) => store.env.onlineFolders[id] === path);
+
 export async function rescan() {
-  store.library = await api.scan(store.folders);
+  const online = onlineSources.filter(([id]) => store.settings[id]).map(([id]) => store.env.onlineFolders[id]);
+  store.library = await api.scan([...store.folders, ...online]);
   changed();
 }
 

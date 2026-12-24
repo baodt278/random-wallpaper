@@ -1,6 +1,6 @@
 import { open } from "@tauri-apps/plugin-dialog";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
-import { api, type State, type Target } from "./api";
+import { api, type OnlineSource, type State, type Target } from "./api";
 import { tr } from "./i18n";
 import { changed, flush, rescan, store } from "./store";
 import { attempt, confirmBox, toast } from "./ui";
@@ -48,6 +48,23 @@ export async function removeFolder(path: string) {
   if (!(await confirmBox(tr("Remove folder?", "Bỏ thư mục?"), text, tr("Remove", "Bỏ")))) return;
   store.folders = store.folders.filter((f) => f !== path);
   await rescan();
+}
+
+/** Tải ảnh mới từ các nguồn đang bật. */
+export async function download() {
+  if (store.downloading) return;
+  store.downloading = true;
+  changed();
+  await flush();
+  await attempt(async () => (store.online = await api.onlineRefresh()));
+  store.downloading = false;
+  await attempt(rescan);
+}
+
+export async function setSource(source: OnlineSource, on: boolean) {
+  store.settings[source] = on;
+  await attempt(rescan);
+  if (on) await download();
 }
 
 export function toggleSkip(path: string) {

@@ -3,6 +3,7 @@
 mod config;
 mod lang;
 mod library;
+mod online;
 mod platform;
 mod shuffle;
 mod thumbs;
@@ -31,6 +32,7 @@ struct Environment {
     default_folders: Vec<String>,
     autostart: bool,
     lock_support: LockSupport,
+    online_folders: online::Folders,
 }
 
 #[tauri::command(async)]
@@ -41,6 +43,7 @@ fn environment() -> Environment {
         default_folders: platform::default_folders(),
         autostart: platform::autostart(),
         lock_support: platform::lock_support(),
+        online_folders: online::folders(),
     }
 }
 
@@ -90,6 +93,16 @@ fn set_lock_support(on: bool) -> Reply<LockSupport> {
     platform::set_lock_support(on).map_err(text)
 }
 
+#[tauri::command(async)]
+fn online_status() -> Reply<online::Status> {
+    online::status().map_err(text)
+}
+
+#[tauri::command(async)]
+fn online_refresh() -> Reply<online::Status> {
+    online::refresh(true).map_err(text)
+}
+
 /// Ảnh 4K giải mã ra hàng chục MB, nên chỉ thu nhỏ vài ảnh cùng lúc.
 static DECODERS: Semaphore = Semaphore::const_new(4);
 
@@ -123,11 +136,13 @@ fn main() {
         if let Ok(c) = config::load() {
             lang::set(&c.settings.lang);
         }
-        if let Err(e) = shuffle::at_login() {
+        // Đổi ảnh ngay từ ảnh có sẵn, rồi mới tải thêm cho những lần sau.
+        let results = [shuffle::at_login(), online::at_login()];
+        let errors: Vec<_> = results.into_iter().filter_map(|r| r.err()).collect();
+        for e in &errors {
             eprintln!("{e:#}");
-            std::process::exit(1);
         }
-        return;
+        std::process::exit(i32::from(!errors.is_empty()));
     }
     // File .exe chạy thẳng có thể bị chuyển chỗ, nên mỗi lần mở lại ghi đúng đường dẫn.
     if !cfg!(debug_assertions) && platform::autostart() {
@@ -149,7 +164,9 @@ fn main() {
             shuffle_now,
             use_image,
             set_autostart,
-            set_lock_support
+            set_lock_support,
+            online_status,
+            online_refresh
         ])
         .run(tauri::generate_context!())
         .expect("error while running Random Wallpaper");

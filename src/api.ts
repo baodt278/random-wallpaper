@@ -25,12 +25,21 @@ export interface State {
   error: string | null;
 }
 
+export interface Fetch {
+  at: number;
+  error: string | null;
+}
+/** Kết quả tải ảnh của từng nguồn trên mạng. */
+export type OnlineSource = "bing" | "wallhaven";
+export type OnlineStatus = Record<OnlineSource, Fetch>;
+
 export interface Environment {
   version: string;
   windows: boolean;
   defaultFolders: string[];
   autostart: boolean;
   lockSupport: LockSupport;
+  onlineFolders: Record<OnlineSource, string>;
 }
 
 export const api = {
@@ -44,6 +53,8 @@ export const api = {
   useImage: (path: string, target: Target) => invoke<State>("use_image", { path, target }),
   setAutostart: (on: boolean) => invoke<boolean>("set_autostart", { on }),
   setLockSupport: (on: boolean) => invoke<LockSupport>("set_lock_support", { on }),
+  onlineStatus: () => invoke<OnlineStatus>("online_status"),
+  onlineRefresh: () => invoke<OnlineStatus>("online_refresh"),
 };
 
 /** Địa chỉ ảnh thu nhỏ do phần Rust tạo. */
