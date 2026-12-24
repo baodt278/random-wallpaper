@@ -78,10 +78,11 @@ pub fn find(agent: &ureq::Agent, entry: &Entry) -> Result<Found> {
             )?)
         }
         "unsplash" => {
-            let page = fastrand::u32(1..=30).to_string();
+            // Trang ít ảnh đủ lớn nhất trong 10 trang này vẫn còn hơn 30 ảnh.
+            let page = fastrand::u32(1..=10).to_string();
             unsplash(&get(
                 "https://picsum.photos/v2/list",
-                &[("limit", "30"), ("page", &page)],
+                &[("limit", "100"), ("page", &page)],
             )?)
         }
         "nasa" => {

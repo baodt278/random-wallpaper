@@ -187,6 +187,79 @@ pub fn set_autostart(on: bool) -> Result<()> {
     Ok(())
 }
 
+// ---- Hẹn giờ tải ảnh ----
+
+const TIMER: &str = "random-wallpaper-download.timer";
+const SERVICE: &str = "random-wallpaper-download.service";
+
+fn systemctl(args: &[&str]) -> Result<()> {
+    let out = Command::new("systemctl")
+        .arg("--user")
+        .args(args)
+        .output()
+        .map_err(|e| {
+            anyhow!(trf!(
+                "Could not run systemctl: {e}",
+                "Không chạy được systemctl: {e}"
+            ))
+        })?;
+    if !out.status.success() {
+        bail!("systemctl: {}", String::from_utf8_lossy(&out.stderr).trim());
+    }
+    Ok(())
+}
+
+fn units(exe: &str) -> [(&'static str, String); 2] {
+    let path = exe.replace('%', "%%");
+    let quoted = path
+        .replace('\\', "\\\\")
+        .replace('"', "\\\"")
+        .replace('$', "$$");
+    // Gỡ ứng dụng rồi thì điều kiện không đạt, service tự bỏ qua chứ không báo lỗi.
+    let service = format!(
+        "[Unit]\nDescription=Random Wallpaper: download new pictures\nConditionPathExists={path}\n\n\
+         [Service]\nType=oneshot\nNice=10\nExecStart=\"{quoted}\" --download\n"
+    );
+    // Persistent: lỡ giờ vì máy tắt hoặc ngủ thì chạy bù ngay khi có thể.
+    let timer = "[Unit]\nDescription=Random Wallpaper: look for new pictures\n\n\
+         [Timer]\nOnCalendar=*-*-* 00/3:00:00\nRandomizedDelaySec=20min\nPersistent=true\n\n\
+         [Install]\nWantedBy=timers.target\n";
+    [(SERVICE, service), (TIMER, timer.into())]
+}
+
+/// Gọi lại nhiều lần cũng được: mọi thứ đã đúng thì không làm gì.
+pub fn set_daily(on: bool) -> Result<()> {
+    let dir = dirs::config_dir()
+        .ok_or_else(|| anyhow!("no config directory"))?
+        .join("systemd/user");
+    if on {
+        let exe = tauri::utils::platform::current_exe()?;
+        let units = units(&exe.to_string_lossy());
+        let same = units
+            .iter()
+            .all(|(name, text)| fs::read_to_string(dir.join(name)).is_ok_and(|t| t == *text));
+        if same && systemctl(&["is-active", "--quiet", TIMER]).is_ok() {
+            return Ok(());
+        }
+        fs::create_dir_all(&dir)?;
+        for (name, text) in units {
+            fs::write(dir.join(name), text)?;
+        }
+        systemctl(&["daemon-reload"])?;
+        systemctl(&["enable", TIMER])?;
+        // restart chứ không phải start, để timer đang chạy nhận nội dung mới.
+        systemctl(&["restart", TIMER])
+    } else if dir.join(TIMER).exists() {
+        let stopped = systemctl(&["disable", "--now", TIMER]);
+        for name in [TIMER, SERVICE] {
+            let _ = fs::remove_file(dir.join(name));
+        }
+        stopped.and(systemctl(&["daemon-reload"]))
+    } else {
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -197,6 +270,13 @@ mod tests {
         assert_eq!(edit_list("@as []", "x", false), "[]");
         assert_eq!(edit_list("['a@b', 'x']", "x", true), "['a@b', 'x']");
         assert_eq!(edit_list("['a@b', 'x', 'c']", "x", false), "['a@b', 'c']");
+    }
+
+    #[test]
+    fn writes_the_download_service() {
+        let [(_, service), _] = units("/opt/my app/100%/a$b");
+        assert!(service.contains("ConditionPathExists=/opt/my app/100%%/a$b\n"));
+        assert!(service.contains("ExecStart=\"/opt/my app/100%%/a$$b\" --download\n"));
     }
 
     #[test]

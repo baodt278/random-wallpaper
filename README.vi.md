@@ -27,8 +27,9 @@ Mở **Random Wallpaper**, bấm **Install** ở tab In use, rồi đăng xuất
 - Bật/tắt **Tự đổi ảnh mỗi khi mở máy**, chọn đổi ảnh nền, ảnh khoá, hay dùng chung một ảnh.
 - **Thêm thư mục** để dùng ảnh của bạn, tính cả thư mục con. Lúc đầu app dùng bộ ảnh có sẵn của hệ điều hành.
 - Mỗi ảnh được dùng một lần rồi mới lặp lại.
-- **Ảnh miễn phí trên mạng** (tắt sẵn, không cần khoá API): Bing, Windows Spotlight, Unsplash (qua Picsum), Wikimedia Commons, Wallhaven và NASA. Ba nguồn cuối cho gõ chủ đề bằng tiếng Anh. Ảnh được tải sẵn về máy, mỗi ngày nhiều nhất hai lần, giữ khoảng 30 ảnh mỗi nguồn. Ảnh thuộc bản quyền của tác giả, chỉ nên dùng làm hình nền cá nhân.
+- **Ảnh miễn phí trên mạng** (tắt sẵn, không cần khoá API): Bing, Windows Spotlight, Unsplash (qua Picsum), Wikimedia Commons, Wallhaven và NASA. Ba nguồn cuối cho gõ chủ đề bằng tiếng Anh. Ảnh được tải sẵn về máy, có thanh phần trăm cho từng nguồn. Mỗi lần lấy tối đa 8 ảnh mới và giữ khoảng 30 ảnh cho mỗi nguồn. Ảnh thuộc bản quyền của tác giả, chỉ nên dùng làm hình nền cá nhân.
 - **Nguồn của riêng bạn**: dán địa chỉ RSS, API JSON, trang web có link ảnh lớn, hoặc link mở ra ảnh luôn.
+- **Tải ảnh mới** mỗi ngày (nhờ bộ hẹn giờ của hệ điều hành, app không chạy ngầm), chỉ khi mở máy, hoặc chỉ khi bạn bấm **Tải ngay**.
 - Khi đã bật nguồn trên mạng, chọn **Bốc ảnh từ**: trộn cả hai (hai bên cơ hội ngang nhau), chỉ ảnh trên máy, hoặc chỉ ảnh từ mạng.
 - Bấm vào ảnh trong **Thư viện** để đặt làm ảnh nền, ảnh khoá, hoặc không bao giờ chọn ảnh đó.
 - **Cập nhật**: mỗi ngày hỏi GitHub một lần, chỉ cài khi bạn bấm, và đối chiếu mã SHA-256 của GitHub. Tắt được trong Cài đặt.
@@ -49,6 +50,7 @@ Mở **Random Wallpaper**, bấm **Install** ở tab In use, rồi đăng xuất
 | Ảnh thu nhỏ | `~/.cache/random-wallpaper/` | `%LOCALAPPDATA%\random-wallpaper\` |
 | Ảnh tải từ mạng | `~/.local/share/random-wallpaper/` | `%LOCALAPPDATA%\random-wallpaper\` |
 | Chạy lúc đăng nhập | `~/.config/autostart/random-wallpaper.desktop` | `HKCU\...\CurrentVersion\Run` |
+| Tải mỗi ngày | `~/.config/systemd/user/random-wallpaper-download.timer` | Task Scheduler: Random Wallpaper Download |
 
 App chỉ kết nối mạng để kiểm tra bản mới trên GitHub (tắt được) và tải ảnh từ những nguồn bạn bật. Thứ duy nhất gửi đi là chủ đề bạn gõ.
 
@@ -60,4 +62,4 @@ npm run tauri dev
 npm run tauri build -- --bundles deb
 ```
 
-`random-wallpaper --shuffle` đổi ảnh rồi thoát, không mở cửa sổ; đây là lệnh chạy lúc đăng nhập. Gói Windows do `.github/workflows/build.yml` build.
+`random-wallpaper --shuffle` đổi ảnh rồi thoát, không mở cửa sổ; đây là lệnh chạy lúc đăng nhập. `--download` chỉ tải ảnh mới khi đã tới lượt. Gói Windows do `.github/workflows/build.yml` build.

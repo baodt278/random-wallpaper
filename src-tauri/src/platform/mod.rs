@@ -1,5 +1,5 @@
 //! Phần phụ thuộc hệ điều hành. Mỗi file có cùng bộ hàm:
-//! đặt ảnh nền, đặt ảnh khoá, chạy lúc đăng nhập.
+//! đặt ảnh nền, đặt ảnh khoá, chạy lúc đăng nhập, hẹn giờ tải ảnh.
 
 use serde::Serialize;
 

@@ -1,4 +1,4 @@
-import { api, type Environment, type Folder, type OnlineStatus, type Source, type State } from "./api";
+import { api, type Environment, type Folder, type OnlineStatus, type Progress, type Source, type State } from "./api";
 import type { Look } from "./appearance";
 import { setLang, tr, type Lang } from "./i18n";
 import { builtins } from "./sources";
@@ -17,6 +17,8 @@ const defaults = {
   sameImage: false,
   /** Bốc ảnh từ đâu khi có nguồn trên mạng đang bật. */
   pickFrom: "mix" as "mix" | "local" | "web",
+  /** Khi nào tự tải ảnh mới từ các nguồn đang bật. */
+  refresh: "daily" as "daily" | "login" | "manual",
   autoUpdate: true,
   lastUpdateCheck: 0,
 };
@@ -33,6 +35,8 @@ export const store = {
   sources: [] as Source[],
   online: { sources: {} } as OnlineStatus,
   downloading: false,
+  /** Các nguồn đang tải; null là đang hỏi trang xem có ảnh gì. */
+  progress: new Map<string, Progress | null>(),
   /** Kết quả quét các thư mục, theo đúng thứ tự `folders`. */
   library: [] as Folder[],
 };

@@ -16,7 +16,10 @@ use serde::Serialize;
 use serde_json::Value;
 use shuffle::Target;
 use std::path::PathBuf;
-use tauri::http::{Request, Response};
+use tauri::{
+    http::{Request, Response},
+    Emitter,
+};
 use tokio::sync::Semaphore;
 
 type Reply<T> = Result<T, String>;
@@ -101,8 +104,17 @@ fn online_status() -> Reply<online::Status> {
 }
 
 #[tauri::command(async)]
-fn online_refresh(only: Option<String>) -> Reply<online::Status> {
-    online::refresh(true, only.as_deref()).map_err(text)
+fn online_refresh(app: tauri::AppHandle, only: Option<String>) -> Reply<online::Status> {
+    let report = |p: online::Progress| {
+        let _ = app.emit("download-progress", p);
+    };
+    online::refresh(true, only.as_deref(), &report).map_err(text)
+}
+
+/// Bật hoặc tắt bộ hẹn giờ của hệ điều hành.
+#[tauri::command(async)]
+fn set_daily(on: bool) -> Reply<()> {
+    platform::set_daily(on).map_err(text)
 }
 
 #[tauri::command(async)]
@@ -158,12 +170,15 @@ async fn thumb(request: Request<Vec<u8>>) -> Response<Vec<u8>> {
 }
 
 fn main() {
-    if std::env::args().any(|a| a == "--shuffle") {
+    let asked = |flag: &str| std::env::args().any(|a| a == flag);
+    let (shuffle, download) = (asked("--shuffle"), asked("--download"));
+    if shuffle || download {
         if let Ok(c) = config::load() {
             lang::set(&c.settings.lang);
         }
         // Đổi ảnh ngay từ ảnh có sẵn, rồi mới tải thêm cho những lần sau.
-        let results = [shuffle::at_login(), online::at_login()];
+        let changed = if shuffle { shuffle::at_login() } else { Ok(()) };
+        let results = [changed, online::automatic(shuffle)];
         let errors: Vec<_> = results.into_iter().filter_map(|r| r.err()).collect();
         for e in &errors {
             eprintln!("{e:#}");
@@ -194,6 +209,7 @@ fn main() {
             online_status,
             online_refresh,
             online_remove,
+            set_daily,
             update_check,
             update_apply,
             relaunch

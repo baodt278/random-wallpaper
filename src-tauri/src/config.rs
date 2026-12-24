@@ -29,6 +29,17 @@ pub enum PickFrom {
     Web,
 }
 
+/// Khi nào tự tải ảnh mới. Nút tải trong ứng dụng thì lúc nào cũng dùng được.
+#[derive(Deserialize, Clone, Copy, PartialEq, Debug)]
+#[serde(rename_all = "camelCase")]
+pub enum Refresh {
+    /// Mỗi ngày một lần, nhờ bộ hẹn giờ của hệ điều hành.
+    Daily,
+    /// Mỗi lần đăng nhập.
+    Login,
+    Manual,
+}
+
 #[derive(Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Settings {
@@ -37,6 +48,7 @@ pub struct Settings {
     pub change_lock: bool,
     pub same_image: bool,
     pub pick_from: PickFrom,
+    pub refresh: Refresh,
 }
 
 impl Default for Settings {
@@ -47,6 +59,7 @@ impl Default for Settings {
             change_lock: true,
             same_image: false,
             pick_from: PickFrom::Mix,
+            refresh: Refresh::Daily,
         }
     }
 }

@@ -25,8 +25,9 @@ Open **Random Wallpaper**, click **Install** on the In use tab, then log out and
 - **Change pictures every time I log in**: wallpaper, lock screen, or the same picture for both.
 - **Your folders**, including subfolders. The pictures that come with the system are used at first.
 - Every picture is used once before any is repeated.
-- **Free pictures from the web** (all off by default, no API keys): Bing, Windows Spotlight, Unsplash (through Picsum), Wikimedia Commons, Wallhaven and NASA. The last three take a topic. Pictures are downloaded ahead of time, at most twice a day, and about 30 are kept per source. They belong to their authors, so use them only as your own wallpaper.
+- **Free pictures from the web** (all off by default, no API keys): Bing, Windows Spotlight, Unsplash (through Picsum), Wikimedia Commons, Wallhaven and NASA. The last three take a topic. Each source shows its progress while downloading. Up to 8 new pictures are fetched per source each time and about 30 are kept. They belong to their authors, so use them only as your own wallpaper.
 - **Your own sources**: paste the address of an RSS feed, a JSON API, a web page with links to large pictures, or a link that opens a picture directly.
+- **Get new pictures** every day (a systemd timer or a Windows scheduled task, so nothing stays running), only when you log in, or only when you click **Download now**.
 - **Pick from**: mix both (equal chances), only your folders, or only the web.
 - Click a picture in **Pictures** to use it now or never pick it again.
 - **Seven looks**: Classic, Modern, Flat, Claude, Glass, Windows and Ubuntu, each in light and dark.
@@ -47,6 +48,7 @@ Open **Random Wallpaper**, click **Install** on the In use tab, then log out and
 | Thumbnails | `~/.cache/random-wallpaper/` | `%LOCALAPPDATA%\random-wallpaper\` |
 | Web pictures | `~/.local/share/random-wallpaper/` | `%LOCALAPPDATA%\random-wallpaper\` |
 | Start at login | `~/.config/autostart/random-wallpaper.desktop` | `HKCU\...\CurrentVersion\Run` |
+| Daily download | `~/.config/systemd/user/random-wallpaper-download.timer` | Task Scheduler: Random Wallpaper Download |
 
 The app goes online only to check GitHub for updates (can be turned off) and to fetch pictures from the sources you turn on. The only thing it sends is the topic you type.
 
@@ -58,4 +60,4 @@ npm run tauri dev
 npm run tauri build -- --bundles deb
 ```
 
-`random-wallpaper --shuffle` changes the pictures and exits without opening a window; this is what runs at login. To release: set the same version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`, then push a `v1.2.3` tag. GitHub builds the Ubuntu and Windows packages and attaches them to the release.
+`random-wallpaper --shuffle` changes the pictures and exits without opening a window; this is what runs at login. `--download` only fetches new pictures when they are due. To release: set the same version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`, then push a `v1.2.3` tag. GitHub builds the Ubuntu and Windows packages and attaches them to the release.

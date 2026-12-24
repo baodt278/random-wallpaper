@@ -1,5 +1,5 @@
-import { addSource, download, removeSource, setSource } from "./actions";
-import type { Source } from "./api";
+import { addSource, download, removeSource, setSource, syncDaily } from "./actions";
+import type { Progress, Source } from "./api";
 import { formatTime, h, icon } from "./dom";
 import { tr } from "./i18n";
 import { changed, sourceFolder, store } from "./store";
@@ -23,6 +23,20 @@ export const builtins: Builtin[] = [
 ];
 
 export const sourceName = (s: Source) => builtins.find((b) => b.id === s.id)?.name ?? s.name;
+
+/** Thanh phần trăm của một nguồn đang tải. */
+function progressBar(id: string) {
+  const fill = h("i");
+  const text = h("small", { class: "muted" });
+  const el = h("div", { class: "progress", "data-progress": id, role: "progressbar", "aria-valuemin": "0", "aria-valuemax": "100" }, h("div", { class: "bar" }, fill), text);
+  const set = (p: Progress | null) => {
+    fill.style.width = `${p?.percent ?? 0}%`;
+    el.setAttribute("aria-valuenow", String(p?.percent ?? 0));
+    text.textContent = p ? tr(`${p.done}/${p.total} pictures, ${p.percent}%`, `${p.done}/${p.total} ảnh, ${p.percent}%`) : tr("Looking for pictures…", "Đang tìm ảnh…");
+  };
+  set(store.progress.get(id) ?? null);
+  return { el, set };
+}
 
 async function openAdd() {
   const name = h("input", { placeholder: tr("My feed", "Nguồn của tôi"), maxLength: 60, spellcheck: false });
@@ -53,6 +67,7 @@ async function openAdd() {
 
 export function sourcesPage() {
   const el = h("div", { class: "page home" });
+  const bars = new Map<string, (p: Progress) => void>();
 
   function row(s: Source) {
     const builtin = builtins.find((b) => b.id === s.id);
@@ -70,27 +85,38 @@ export function sourcesPage() {
       ? ""
       : error
         ? error
-        : store.downloading && !at
-          ? tr("Downloading…", "Đang tải…")
-          : at
-            ? tr(`${count} pictures, updated ${formatTime(at)}`, `${count} ảnh, tải lúc ${formatTime(at)}`)
-            : "";
+        : at
+          ? tr(`${count} pictures, updated ${formatTime(at)}`, `${count} ảnh, tải lúc ${formatTime(at)}`)
+          : "";
+    const loading = store.progress.has(s.id);
+    const bar = loading ? progressBar(s.id) : null;
+    if (bar) bars.set(s.id, bar.set);
     return h(
       "div",
       { class: "source" },
       toggle.el,
       h("span", { class: "muted about", title: builtin ? "" : s.url }, builtin ? builtin.note() : s.url),
       s.on && builtin?.topic && topic,
-      h("small", { class: error && s.on ? "error-text" : "muted" }, status),
+      bar ? bar.el : h("small", { class: error && s.on ? "error-text" : "muted" }, status),
       !builtin && h("button", { class: "flat", disabled: store.downloading, title: tr("Remove this source", "Xoá nguồn này"), onclick: () => void attempt(() => removeSource(s)) }, icon("trash", 17)),
     );
   }
 
+  /** Chỉ sửa đúng thanh của nguồn đó, không vẽ lại cả trang. */
+  function progress(p: Progress) {
+    if (!store.progress.has(p.id)) return;
+    store.progress.set(p.id, p);
+    bars.get(p.id)?.(p);
+  }
+
   function paint() {
+    bars.clear();
     const s = store.settings;
     const any = store.sources.some((x) => x.on);
     const from = (value: typeof s.pickFrom, text: string, title: string) =>
       h("button", { class: s.pickFrom === value ? "on" : "", disabled: !any, title, onclick: () => ((s.pickFrom = value), changed()) }, text);
+    const when = (value: typeof s.refresh, text: string, title: string) =>
+      h("button", { class: s.refresh === value ? "on" : "", disabled: !any, title, onclick: () => ((s.refresh = value), changed(), void syncDaily()) }, text);
     const custom = store.sources.filter((x) => !builtins.some((b) => b.id === x.id));
     el.replaceChildren(
       h(
@@ -113,7 +139,7 @@ export function sourcesPage() {
         h(
           "div",
           { class: "source" },
-          tr("Pick from", "Bốc ảnh từ"),
+          h("span", { class: "caption" }, tr("Pick from", "Bốc ảnh từ")),
           h(
             "div",
             { class: "segments" },
@@ -121,11 +147,23 @@ export function sourcesPage() {
             from("local", tr("My folders", "Ảnh trên máy"), tr("Only pictures from your folders", "Chỉ ảnh trong các thư mục của bạn")),
             from("web", tr("Web", "Ảnh từ mạng"), tr("Only downloaded pictures", "Chỉ ảnh tải từ mạng")),
           ),
+        ),
+        h(
+          "div",
+          { class: "source" },
+          h("span", { class: "caption" }, tr("Get new pictures", "Tải ảnh mới")),
+          h(
+            "div",
+            { class: "segments" },
+            when("daily", tr("Every day", "Mỗi ngày"), tr("Once a day in the background, even if you do not log in again", "Mỗi ngày một lần ở chế độ nền, kể cả khi bạn không đăng nhập lại")),
+            when("login", tr("When I log in", "Khi mở máy"), tr("Only right after you log in", "Chỉ ngay sau khi bạn đăng nhập")),
+            when("manual", tr("Only when I ask", "Chỉ khi tôi bấm"), tr("Only with the button on the right", "Chỉ khi bấm nút bên phải")),
+          ),
           h("span", { class: "grow" }),
-          h("button", { class: "primary", disabled: !any || store.downloading, onclick: () => void download() }, store.downloading ? tr("Downloading…", "Đang tải…") : tr("Download new pictures", "Tải ảnh mới")),
+          h("button", { class: "primary", disabled: !any || store.downloading, onclick: () => void download() }, store.downloading ? tr("Downloading…", "Đang tải…") : tr("Download now", "Tải ngay")),
         ),
       ),
     );
   }
-  return { el, paint };
+  return { el, paint, progress };
 }

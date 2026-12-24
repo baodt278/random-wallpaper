@@ -54,15 +54,30 @@ export async function removeFolder(path: string) {
 export async function download(only?: string) {
   if (store.downloading) return;
   store.downloading = true;
+  store.progress = new Map(store.sources.filter((s) => s.on && (!only || s.id === only)).map((s) => [s.id, null]));
   changed();
   await flush();
   await attempt(async () => (store.online = await api.onlineRefresh(only)));
   store.downloading = false;
+  store.progress.clear();
   await attempt(rescan);
+}
+
+/** Bộ hẹn giờ của hệ điều hành chỉ cần chạy khi chọn "mỗi ngày" và có nguồn đang bật. */
+export const syncDaily = () => attempt(() => api.setDaily(store.settings.refresh === "daily" && store.sources.some((s) => s.on)));
+
+/** Lần tải ngầm có thể đã thêm ảnh trong lúc cửa sổ đang mở. */
+export async function catchUp() {
+  if (store.downloading) return;
+  const online = await api.onlineStatus();
+  if (JSON.stringify(online) === JSON.stringify(store.online)) return;
+  store.online = online;
+  await rescan();
 }
 
 export async function setSource(source: Source, on: boolean) {
   source.on = on;
+  void syncDaily();
   await attempt(rescan);
   if (on) await download(source.id);
 }
@@ -70,6 +85,7 @@ export async function setSource(source: Source, on: boolean) {
 export async function addSource(name: string, url: string) {
   const id = `custom-${crypto.randomUUID().slice(0, 8)}`;
   store.sources.push({ id, name, url, topic: "", on: true });
+  void syncDaily();
   await download(id);
 }
 
@@ -77,6 +93,7 @@ export async function removeSource(source: Source) {
   const text = tr(`Remove "${source.name}" and the pictures downloaded from it?`, `Xoá "${source.name}" và các ảnh đã tải từ nguồn này?`);
   if (!(await confirmBox(tr("Remove source?", "Xoá nguồn?"), text, tr("Remove", "Xoá"), true))) return;
   store.sources = store.sources.filter((s) => s !== source);
+  void syncDaily();
   await attempt(async () => (store.online = await api.onlineRemove(source.id)));
   await rescan();
 }

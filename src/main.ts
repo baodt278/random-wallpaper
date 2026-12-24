@@ -1,6 +1,6 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { addFolder, removeFolder, reveal, setSource, shuffle } from "./actions";
-import { thumb } from "./api";
+import { addFolder, catchUp, removeFolder, reveal, setSource, shuffle, syncDaily } from "./actions";
+import { api, thumb } from "./api";
 import { appearanceFields, applyAppearance } from "./appearance";
 import { formatTime, h, icon, type IconName } from "./dom";
 import { homePage } from "./home";
@@ -182,6 +182,10 @@ async function start() {
   });
   void getCurrentWindow().onCloseRequested(() => flush());
 
+  void api.onProgress(sources.progress);
+  addEventListener("focus", () => void attempt(catchUp));
+  // Ghi lại đường dẫn chương trình cho bộ hẹn giờ, phòng khi nó đã đổi chỗ.
+  void syncDaily();
   setTimeout(() => void checkUpdates(false), 3000);
   await rescan();
 }

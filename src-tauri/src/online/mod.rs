@@ -4,7 +4,7 @@
 mod sources;
 
 use crate::{
-    config,
+    config::{self, Refresh},
     lang::tr,
     library::{seconds, supported},
     trf,
@@ -18,7 +18,6 @@ use std::{
     hash::{DefaultHasher, Hash, Hasher},
     io::{Cursor, Read, Write},
     path::{Path, PathBuf},
-    sync::Mutex,
     time::{Duration, SystemTime},
 };
 
@@ -29,8 +28,9 @@ const BATCH: usize = 8;
 /// Nguồn tự thêm có thể lẫn nhiều ảnh nhỏ, nên chỉ thử chừng này link mỗi lần.
 const ATTEMPTS: usize = 24;
 const MAX_SIZE: u64 = 60 * 1024 * 1024;
-/// Mở máy nhiều lần trong ngày cũng chỉ tải lại sau chừng này giây.
-const INTERVAL: u64 = 12 * 3600;
+/// Mỗi ngày một lần. Để 20 giờ chứ không phải 24, vì bộ hẹn giờ gọi mỗi 3 giờ một lần:
+/// như vậy lần tải không bị trôi muộn dần qua từng ngày.
+const INTERVAL: u64 = 20 * 3600;
 
 /// Một nguồn trong config.json. Nguồn có sẵn chỉ cần `id`, nguồn tự thêm có `url`.
 #[derive(Deserialize, Default, Clone, Debug)]
@@ -56,6 +56,63 @@ pub struct Fetch {
 #[serde(default)]
 pub struct Status {
     sources: BTreeMap<String, Fetch>,
+}
+
+/// Tiến độ tải của một nguồn, gửi ra giao diện.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct Progress {
+    id: String,
+    done: usize,
+    total: usize,
+    percent: u8,
+}
+
+/// Nơi nhận tiến độ. Lúc chạy ngầm không có ai xem thì dùng `&|_| ()`.
+pub type Report<'a> = &'a (dyn Fn(Progress) + Sync);
+
+/// Đếm ảnh đã xong cộng với phần đã nhận của ảnh đang tải. Chỉ báo khi con số tăng.
+struct Meter<'a> {
+    id: &'a str,
+    report: Report<'a>,
+    total: usize,
+    done: usize,
+    percent: Option<u8>,
+}
+
+impl<'a> Meter<'a> {
+    fn new(id: &'a str, total: usize, report: Report<'a>) -> Self {
+        let mut meter = Self {
+            id,
+            report,
+            total: total.max(1),
+            done: 0,
+            percent: None,
+        };
+        meter.show(0.0);
+        meter
+    }
+
+    /// `part`: phần đã nhận của ảnh đang tải, từ 0 đến 1.
+    fn show(&mut self, part: f64) {
+        let percent = ((self.done as f64 + part) * 100.0 / self.total as f64).min(100.0) as u8;
+        // Ảnh hỏng bị bỏ giữa chừng thì con số đứng yên, không tụt lại.
+        if self.percent.is_some_and(|p| percent <= p) {
+            return;
+        }
+        self.percent = Some(percent);
+        (self.report)(Progress {
+            id: self.id.into(),
+            done: self.done,
+            total: self.total,
+            percent,
+        });
+    }
+
+    fn finish_one(&mut self) {
+        self.done += 1;
+        self.percent = None;
+        self.show(0.0);
+    }
 }
 
 /// Một ảnh sẽ tải: tên file và địa chỉ.
@@ -126,15 +183,31 @@ fn readable(e: ureq::Error) -> anyhow::Error {
 }
 
 fn body(response: ureq::Response) -> Result<Vec<u8>> {
+    read(response, &mut |_| ())
+}
+
+/// Nhận dữ liệu và báo phần đã nhận, từ 0 đến 1. Trang không cho biết độ dài thì không báo.
+fn read(response: ureq::Response, part: &mut dyn FnMut(f64)) -> Result<Vec<u8>> {
+    let length: Option<f64> = response
+        .header("Content-Length")
+        .and_then(|l| l.parse().ok())
+        .filter(|l| *l > 0.0);
+    let mut reader = response.into_reader();
     let mut data = vec![];
-    response
-        .into_reader()
-        .take(MAX_SIZE + 1)
-        .read_to_end(&mut data)?;
-    if data.len() as u64 > MAX_SIZE {
-        bail!(tr("The file is too large", "File quá lớn"));
+    let mut chunk = vec![0; 64 * 1024];
+    loop {
+        let n = reader.read(&mut chunk)?;
+        if n == 0 {
+            return Ok(data);
+        }
+        data.extend_from_slice(&chunk[..n]);
+        if data.len() as u64 > MAX_SIZE {
+            bail!(tr("The file is too large", "File quá lớn"));
+        }
+        if let Some(length) = length {
+            part((data.len() as f64 / length).min(1.0));
+        }
     }
-    Ok(data)
 }
 
 /// Đủ lớn và nằm ngang, không thì phóng ra cả màn hình sẽ vỡ hoặc bị cắt gần hết.
@@ -189,7 +262,7 @@ fn in_use() -> Result<HashSet<PathBuf>> {
     Ok(used.into_iter().flatten().map(PathBuf::from).collect())
 }
 
-fn fetch(entry: &Entry, topic_changed: bool) -> Result<()> {
+fn fetch(entry: &Entry, topic_changed: bool, report: Report) -> Result<()> {
     let dir = folder(&entry.id)?;
     fs::create_dir_all(&dir)?;
     let agent = agent();
@@ -198,6 +271,7 @@ fn fetch(entry: &Entry, topic_changed: bool) -> Result<()> {
     match sources::find(&agent, entry)? {
         // Địa chỉ trả thẳng ra ảnh, thường mỗi lần một ảnh khác: hỏi tới khi gặp ảnh đã có.
         Found::Picture(mut data) => {
+            let mut meter = Meter::new(&entry.id, BATCH, report);
             for left in (0..BATCH).rev() {
                 let path = dir.join(format!("{}.jpg", hash(&data)));
                 if path.exists() {
@@ -205,22 +279,33 @@ fn fetch(entry: &Entry, topic_changed: bool) -> Result<()> {
                 }
                 save(&data, &path)?;
                 fresh.insert(path);
+                meter.finish_one();
                 if left > 0 {
-                    data = body(agent.get(&entry.url).call().map_err(readable)?)?;
+                    let response = agent.get(&entry.url).call().map_err(readable)?;
+                    data = read(response, &mut |p| meter.show(p))?;
                 }
             }
         }
         Found::Links(items) => {
-            let new = items.iter().filter(|i| !dir.join(&i.name).exists());
-            for item in new.take(ATTEMPTS) {
+            let new: Vec<&Item> = items
+                .iter()
+                .filter(|i| !dir.join(&i.name).exists())
+                .take(ATTEMPTS)
+                .collect();
+            let mut meter = Meter::new(&entry.id, new.len().min(BATCH), report);
+            for item in new {
                 if fresh.len() == BATCH {
                     break;
                 }
                 let path = dir.join(&item.name);
-                let get = || save(&body(agent.get(&item.url).call().map_err(readable)?)?, &path);
+                let mut get = || {
+                    let response = agent.get(&item.url).call().map_err(readable)?;
+                    save(&read(response, &mut |p| meter.show(p))?, &path)
+                };
                 match get() {
                     Ok(()) => {
                         fresh.insert(path);
+                        meter.finish_one();
                     }
                     Err(e) => failed = Some(e),
                 }
@@ -236,15 +321,23 @@ fn fetch(entry: &Entry, topic_changed: bool) -> Result<()> {
     prune(&dir, keep, &fresh)
 }
 
-static RUNNING: Mutex<()> = Mutex::new(());
+/// Cửa sổ, lần đăng nhập và bộ hẹn giờ là các tiến trình khác nhau; ai đến sau thì chờ.
+/// Khoá tự nhả khi giá trị trả về bị huỷ, kể cả khi tiến trình bị tắt ngang.
+fn one_at_a_time() -> Result<fs::File> {
+    let base = base()?;
+    fs::create_dir_all(&base)?;
+    let file = fs::File::create(base.join(".lock"))?;
+    file.lock()?;
+    Ok(file)
+}
 
 pub fn status() -> Result<Status> {
     config::load_online()
 }
 
 /// Tải ảnh mới. `force`: tải kể cả khi vừa tải xong; `only`: chỉ một nguồn.
-pub fn refresh(force: bool, only: Option<&str>) -> Result<Status> {
-    let _one_at_a_time = RUNNING.lock().unwrap_or_else(|e| e.into_inner());
+pub fn refresh(force: bool, only: Option<&str>, report: Report) -> Result<Status> {
+    let _lock = one_at_a_time()?;
     let entries = config::load()?.sources;
     let mut status = status()?;
     let now = seconds(SystemTime::now());
@@ -262,7 +355,7 @@ pub fn refresh(force: bool, only: Option<&str>) -> Result<Status> {
     let results: Vec<_> = std::thread::scope(|s| {
         let jobs: Vec<_> = due
             .iter()
-            .map(|(entry, changed)| s.spawn(|| fetch(entry, *changed)))
+            .map(|(entry, changed)| s.spawn(|| fetch(entry, *changed, report)))
             .collect();
         jobs.into_iter().map(|j| j.join()).collect()
     });
@@ -285,7 +378,7 @@ pub fn refresh(force: bool, only: Option<&str>) -> Result<Status> {
 
 /// Xoá ảnh đã tải của một nguồn tự thêm.
 pub fn remove(id: &str) -> Result<Status> {
-    let _one_at_a_time = RUNNING.lock().unwrap_or_else(|e| e.into_inner());
+    let _lock = one_at_a_time()?;
     let dir = folder(id)?;
     if dir.exists() {
         prune(&dir, 0, &in_use()?)?;
@@ -298,10 +391,18 @@ pub fn remove(id: &str) -> Result<Status> {
     Ok(status)
 }
 
-/// Lúc mới đăng nhập mạng thường chưa sẵn sàng, nên lỗi thì chờ rồi thử lại vài lần.
-pub fn at_login() -> Result<()> {
+/// Tự tải khi không có cửa sổ: lúc đăng nhập (`login`) và mỗi vài giờ bởi bộ hẹn giờ.
+/// Lúc mới mở máy mạng thường chưa sẵn sàng, nên lỗi thì chờ rồi thử lại vài lần.
+pub fn automatic(login: bool) -> Result<()> {
+    let mut force = match config::load()?.settings.refresh {
+        Refresh::Daily => false,
+        Refresh::Login if login => true,
+        _ => return Ok(()),
+    };
     for wait in [5, 20, 60, 180] {
-        let status = refresh(false, None)?;
+        let status = refresh(force, None, &|_| ())?;
+        // Các lần sau chỉ tải lại nguồn bị lỗi.
+        force = false;
         let failed = config::load()?
             .sources
             .iter()
@@ -312,7 +413,7 @@ pub fn at_login() -> Result<()> {
         }
         std::thread::sleep(Duration::from_secs(wait));
     }
-    refresh(false, None).map(|_| ())
+    refresh(false, None, &|_| ()).map(|_| ())
 }
 
 #[cfg(test)]
@@ -333,6 +434,22 @@ mod tests {
         let left: Vec<u64> = (0..6).filter(|n| path(*n).exists()).collect();
         assert_eq!(left, [0, 4, 5]);
         assert!(dir.path().join("notes.txt").exists());
+    }
+
+    #[test]
+    fn progress_only_goes_up_and_ends_at_100() {
+        let seen = std::sync::Mutex::new(vec![]);
+        let report = |p: Progress| seen.lock().unwrap().push((p.done, p.percent));
+        let mut meter = Meter::new("x", 2, &report);
+        meter.show(0.5);
+        meter.show(0.1); // ảnh hỏng, tải ảnh khác từ đầu
+        meter.finish_one();
+        meter.show(0.5);
+        meter.finish_one();
+        assert_eq!(
+            *seen.lock().unwrap(),
+            [(0, 0), (0, 25), (1, 50), (1, 75), (2, 100)]
+        );
     }
 
     #[test]

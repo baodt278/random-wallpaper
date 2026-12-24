@@ -86,6 +86,11 @@ jobs:
         # --release để bước đóng gói dùng lại thư viện đã biên dịch.
         run: cargo test --release
 
+      - name: Kiểm thử bộ hẹn giờ trên Windows thật
+        if: runner.os == 'Windows'
+        working-directory: src-tauri
+        run: cargo test --release -- --ignored
+
       - name: Đóng gói
         run: npx tauri build --bundles ${{ matrix.bundle }}
 

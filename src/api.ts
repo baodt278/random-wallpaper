@@ -1,4 +1,5 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 
 export interface Image {
   path: string;
@@ -33,6 +34,13 @@ export interface Source {
   name: string;
   url: string;
 }
+/** Tiến độ tải của một nguồn. */
+export interface Progress {
+  id: string;
+  done: number;
+  total: number;
+  percent: number;
+}
 /** Kết quả tải gần nhất của từng nguồn, theo `id`. */
 export interface OnlineStatus {
   sources: Record<string, { at: number; error: string | null }>;
@@ -66,6 +74,8 @@ export const api = {
   setLockSupport: (on: boolean) => invoke<LockSupport>("set_lock_support", { on }),
   onlineStatus: () => invoke<OnlineStatus>("online_status"),
   onlineRefresh: (only?: string) => invoke<OnlineStatus>("online_refresh", { only }),
+  onProgress: (run: (p: Progress) => void) => listen<Progress>("download-progress", (e) => run(e.payload)),
+  setDaily: (on: boolean) => invoke<void>("set_daily", { on }),
   onlineRemove: (id: string) => invoke<OnlineStatus>("online_remove", { id }),
   updateCheck: () => invoke<Update | null>("update_check"),
   updateApply: () => invoke<void>("update_apply"),
