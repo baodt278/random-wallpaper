@@ -25,13 +25,18 @@ export interface State {
   error: string | null;
 }
 
-export interface Fetch {
-  at: number;
-  error: string | null;
+/** Nguồn ảnh trên mạng. Nguồn có sẵn chỉ dùng `id`, nguồn tự thêm có `name` và `url`. */
+export interface Source {
+  id: string;
+  on: boolean;
+  topic: string;
+  name: string;
+  url: string;
 }
-/** Kết quả tải ảnh của từng nguồn trên mạng. */
-export type OnlineSource = "bing" | "wallhaven";
-export type OnlineStatus = Record<OnlineSource, Fetch>;
+/** Kết quả tải gần nhất của từng nguồn, theo `id`. */
+export interface OnlineStatus {
+  sources: Record<string, { at: number; error: string | null }>;
+}
 
 export interface Update {
   version: string;
@@ -45,7 +50,7 @@ export interface Environment {
   defaultFolders: string[];
   autostart: boolean;
   lockSupport: LockSupport;
-  onlineFolders: Record<OnlineSource, string>;
+  onlineFolder: string;
 }
 
 export const api = {
@@ -60,7 +65,8 @@ export const api = {
   setAutostart: (on: boolean) => invoke<boolean>("set_autostart", { on }),
   setLockSupport: (on: boolean) => invoke<LockSupport>("set_lock_support", { on }),
   onlineStatus: () => invoke<OnlineStatus>("online_status"),
-  onlineRefresh: () => invoke<OnlineStatus>("online_refresh"),
+  onlineRefresh: (only?: string) => invoke<OnlineStatus>("online_refresh", { only }),
+  onlineRemove: (id: string) => invoke<OnlineStatus>("online_remove", { id }),
   updateCheck: () => invoke<Update | null>("update_check"),
   updateApply: () => invoke<void>("update_apply"),
   relaunch: () => invoke<void>("relaunch"),

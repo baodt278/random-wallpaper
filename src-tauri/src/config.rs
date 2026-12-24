@@ -14,6 +14,8 @@ pub struct Config {
     /// None: chưa từng lưu, dùng thư mục ảnh có sẵn của hệ điều hành.
     folders: Option<Vec<String>>,
     pub skipped: Vec<String>,
+    /// Nguồn trên mạng: tắt cho tới khi người dùng bật.
+    pub sources: Vec<crate::online::Entry>,
     pub settings: Settings,
 }
 
@@ -34,10 +36,6 @@ pub struct Settings {
     pub change_wallpaper: bool,
     pub change_lock: bool,
     pub same_image: bool,
-    /// Nguồn trên mạng: tắt cho tới khi người dùng bật.
-    pub bing: bool,
-    pub wallhaven: bool,
-    pub wallhaven_topic: String,
     pub pick_from: PickFrom,
 }
 
@@ -48,9 +46,6 @@ impl Default for Settings {
             change_wallpaper: true,
             change_lock: true,
             same_image: false,
-            bing: false,
-            wallhaven: false,
-            wallhaven_topic: String::new(),
             pick_from: PickFrom::Mix,
         }
     }

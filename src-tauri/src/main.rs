@@ -33,7 +33,8 @@ struct Environment {
     default_folders: Vec<String>,
     autostart: bool,
     lock_support: LockSupport,
-    online_folders: online::Folders,
+    /// Thư mục chứa ảnh tải về, mỗi nguồn một thư mục con mang tên id của nó.
+    online_folder: PathBuf,
 }
 
 #[tauri::command(async)]
@@ -44,7 +45,7 @@ fn environment() -> Environment {
         default_folders: platform::default_folders(),
         autostart: platform::autostart(),
         lock_support: platform::lock_support(),
-        online_folders: online::folders(),
+        online_folder: online::base().unwrap_or_default(),
     }
 }
 
@@ -100,8 +101,13 @@ fn online_status() -> Reply<online::Status> {
 }
 
 #[tauri::command(async)]
-fn online_refresh() -> Reply<online::Status> {
-    online::refresh(true).map_err(text)
+fn online_refresh(only: Option<String>) -> Reply<online::Status> {
+    online::refresh(true, only.as_deref()).map_err(text)
+}
+
+#[tauri::command(async)]
+fn online_remove(id: String) -> Reply<online::Status> {
+    online::remove(&id).map_err(text)
 }
 
 #[tauri::command(async)]
@@ -187,6 +193,7 @@ fn main() {
             set_lock_support,
             online_status,
             online_refresh,
+            online_remove,
             update_check,
             update_apply,
             relaunch

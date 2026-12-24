@@ -1,6 +1,6 @@
 import { open } from "@tauri-apps/plugin-dialog";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
-import { api, type OnlineSource, type State, type Target } from "./api";
+import { api, type Source, type State, type Target } from "./api";
 import { tr } from "./i18n";
 import { changed, flush, rescan, store } from "./store";
 import { attempt, confirmBox, toast } from "./ui";
@@ -50,21 +50,35 @@ export async function removeFolder(path: string) {
   await rescan();
 }
 
-/** Tải ảnh mới từ các nguồn đang bật. */
-export async function download() {
+/** Tải ảnh mới từ một nguồn, hoặc mọi nguồn đang bật. */
+export async function download(only?: string) {
   if (store.downloading) return;
   store.downloading = true;
   changed();
   await flush();
-  await attempt(async () => (store.online = await api.onlineRefresh()));
+  await attempt(async () => (store.online = await api.onlineRefresh(only)));
   store.downloading = false;
   await attempt(rescan);
 }
 
-export async function setSource(source: OnlineSource, on: boolean) {
-  store.settings[source] = on;
+export async function setSource(source: Source, on: boolean) {
+  source.on = on;
   await attempt(rescan);
-  if (on) await download();
+  if (on) await download(source.id);
+}
+
+export async function addSource(name: string, url: string) {
+  const id = `custom-${crypto.randomUUID().slice(0, 8)}`;
+  store.sources.push({ id, name, url, topic: "", on: true });
+  await download(id);
+}
+
+export async function removeSource(source: Source) {
+  const text = tr(`Remove "${source.name}" and the pictures downloaded from it?`, `Xoá "${source.name}" và các ảnh đã tải từ nguồn này?`);
+  if (!(await confirmBox(tr("Remove source?", "Xoá nguồn?"), text, tr("Remove", "Xoá"), true))) return;
+  store.sources = store.sources.filter((s) => s !== source);
+  await attempt(async () => (store.online = await api.onlineRemove(source.id)));
+  await rescan();
 }
 
 export function toggleSkip(path: string) {

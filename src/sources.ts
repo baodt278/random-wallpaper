@@ -1,0 +1,131 @@
+import { addSource, download, removeSource, setSource } from "./actions";
+import type { Source } from "./api";
+import { formatTime, h, icon } from "./dom";
+import { tr } from "./i18n";
+import { changed, sourceFolder, store } from "./store";
+import { attempt, check, field, modal } from "./ui";
+
+interface Builtin {
+  id: string;
+  name: string;
+  note: () => string;
+  /** Có thì cho gõ chủ đề. */
+  topic?: string;
+}
+
+export const builtins: Builtin[] = [
+  { id: "bing", name: "Bing", note: () => tr("A new landscape every day", "Mỗi ngày một ảnh phong cảnh mới") },
+  { id: "spotlight", name: "Windows Spotlight", note: () => tr("The pictures of the Windows lock screen", "Ảnh trên màn hình khoá của Windows") },
+  { id: "unsplash", name: "Unsplash", note: () => tr("Photos by independent photographers, through Picsum", "Ảnh của các nhiếp ảnh gia, lấy qua Picsum") },
+  { id: "wikimedia", name: "Wikimedia Commons", note: () => tr("Featured pictures chosen by the community", "Ảnh chọn lọc do cộng đồng bình chọn"), topic: "bird, castle, mountain…" },
+  { id: "wallhaven", name: "Wallhaven", note: () => tr("A huge wallpaper collection", "Kho hình nền rất lớn"), topic: "mountain, space, city…" },
+  { id: "nasa", name: "NASA", note: () => tr("Space, planets and Earth from above", "Vũ trụ, hành tinh và Trái Đất nhìn từ trên cao"), topic: "nebula, moon, aurora…" },
+];
+
+export const sourceName = (s: Source) => builtins.find((b) => b.id === s.id)?.name ?? s.name;
+
+async function openAdd() {
+  const name = h("input", { placeholder: tr("My feed", "Nguồn của tôi"), maxLength: 60, spellcheck: false });
+  const url = h("input", { type: "url", required: true, pattern: "https?://.+", placeholder: "https://example.com/feed.xml", spellcheck: false });
+  const ok = await modal({
+    title: tr("Add a source", "Thêm nguồn ảnh"),
+    ok: tr("Add", "Thêm"),
+    wide: true,
+    body: [
+      field(tr("Address", "Địa chỉ"), url),
+      field(tr("Name", "Tên"), name),
+      h("p", { class: "muted" }, tr("Paste the address of one of these:", "Dán địa chỉ của một trong các loại sau:")),
+      h(
+        "ul",
+        { class: "muted" },
+        h("li", {}, tr("an RSS feed or a JSON API with links to pictures", "RSS, hoặc API trả về JSON có link ảnh")),
+        h("li", {}, tr("a web page that links to large pictures", "trang web có link tới ảnh lớn")),
+        h("li", {}, tr("a link that opens a picture directly, such as https://picsum.photos/3840/2160", "link mở ra ảnh luôn, ví dụ https://picsum.photos/3840/2160")),
+      ),
+      h("p", { class: "muted" }, tr("Only landscape JPG and PNG pictures at least 1280 pixels wide are kept.", "App chỉ giữ ảnh JPG, PNG nằm ngang, rộng từ 1280 điểm ảnh.")),
+    ],
+    value: () => true,
+  });
+  if (!ok) return;
+  const address = url.value.trim();
+  await addSource(name.value.trim() || new URL(address).hostname, address);
+}
+
+export function sourcesPage() {
+  const el = h("div", { class: "page home" });
+
+  function row(s: Source) {
+    const builtin = builtins.find((b) => b.id === s.id);
+    const toggle = check(sourceName(s), s.on);
+    toggle.input.disabled = store.downloading;
+    toggle.input.addEventListener("change", () => void setSource(s, toggle.input.checked));
+    toggle.el.classList.add("name");
+
+    const topic = h("input", { value: s.topic, disabled: store.downloading, placeholder: builtin?.topic ?? "", "aria-label": tr("Topic", "Chủ đề"), title: tr("Topic, in English. Leave empty for anything.", "Chủ đề, bằng tiếng Anh. Để trống là ảnh bất kỳ."), spellcheck: false, maxLength: 80 });
+    topic.addEventListener("change", () => ((s.topic = topic.value.trim()), void download(s.id)));
+
+    const { at, error } = store.online.sources[s.id] ?? { at: 0, error: null };
+    const count = store.library.find((f) => f.path === sourceFolder(s.id))?.images.length ?? 0;
+    const status = !s.on
+      ? ""
+      : error
+        ? error
+        : store.downloading && !at
+          ? tr("Downloading…", "Đang tải…")
+          : at
+            ? tr(`${count} pictures, updated ${formatTime(at)}`, `${count} ảnh, tải lúc ${formatTime(at)}`)
+            : "";
+    return h(
+      "div",
+      { class: "source" },
+      toggle.el,
+      h("span", { class: "muted about", title: builtin ? "" : s.url }, builtin ? builtin.note() : s.url),
+      s.on && builtin?.topic && topic,
+      h("small", { class: error && s.on ? "error-text" : "muted" }, status),
+      !builtin && h("button", { class: "flat", disabled: store.downloading, title: tr("Remove this source", "Xoá nguồn này"), onclick: () => void attempt(() => removeSource(s)) }, icon("trash", 17)),
+    );
+  }
+
+  function paint() {
+    const s = store.settings;
+    const any = store.sources.some((x) => x.on);
+    const from = (value: typeof s.pickFrom, text: string, title: string) =>
+      h("button", { class: s.pickFrom === value ? "on" : "", disabled: !any, title, onclick: () => ((s.pickFrom = value), changed()) }, text);
+    const custom = store.sources.filter((x) => !builtins.some((b) => b.id === x.id));
+    el.replaceChildren(
+      h(
+        "div",
+        { class: "options first" },
+        h("h2", {}, tr("Free pictures from the web", "Ảnh miễn phí trên mạng")),
+        h("p", { class: "muted" }, tr("Downloaded ahead of time, so changing pictures never waits for the network. The pictures belong to their authors: use them only as your own wallpaper.", "Ảnh được tải sẵn về máy nên lúc đổi ảnh không phải chờ mạng. Ảnh thuộc về tác giả, chỉ nên dùng làm hình nền cá nhân.")),
+        ...builtins.map((b) => row(store.sources.find((x) => x.id === b.id)!)),
+      ),
+      h(
+        "div",
+        { class: "options" },
+        h("h2", {}, tr("Your own sources", "Nguồn bạn thêm")),
+        ...(custom.length ? custom.map(row) : [h("p", { class: "muted" }, tr("None yet. Add an RSS feed, a JSON API or a web page with pictures.", "Chưa có. Bạn có thể thêm RSS, API JSON hoặc trang web có ảnh."))]),
+        h("div", { class: "row-controls" }, h("button", { disabled: store.downloading, onclick: () => void attempt(openAdd) }, tr("Add source…", "Thêm nguồn…"))),
+      ),
+      h(
+        "div",
+        { class: "options" },
+        h(
+          "div",
+          { class: "source" },
+          tr("Pick from", "Bốc ảnh từ"),
+          h(
+            "div",
+            { class: "segments" },
+            from("mix", tr("Mix", "Trộn cả hai"), tr("Your pictures and web pictures get equal chances", "Ảnh trên máy và ảnh từ mạng có cơ hội ngang nhau")),
+            from("local", tr("My folders", "Ảnh trên máy"), tr("Only pictures from your folders", "Chỉ ảnh trong các thư mục của bạn")),
+            from("web", tr("Web", "Ảnh từ mạng"), tr("Only downloaded pictures", "Chỉ ảnh tải từ mạng")),
+          ),
+          h("span", { class: "grow" }),
+          h("button", { class: "primary", disabled: !any || store.downloading, onclick: () => void download() }, store.downloading ? tr("Downloading…", "Đang tải…") : tr("Download new pictures", "Tải ảnh mới")),
+        ),
+      ),
+    );
+  }
+  return { el, paint };
+}

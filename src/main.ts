@@ -6,13 +6,14 @@ import { formatTime, h, icon, type IconName } from "./dom";
 import { homePage } from "./home";
 import { live, tr, type Text } from "./i18n";
 import { allImages, libraryPage, type View } from "./library";
+import { sourceName, sourcesPage } from "./sources";
 import { changed, flush, loadStore, onChange, rescan, sourceOf, store } from "./store";
 import { checkUpdates, updateBar } from "./updates";
 import "./style.css";
 import "./looks.css";
 import { attempt, check, field, menu, modal, type MenuItem } from "./ui";
 
-let page: "home" | "library" = "home";
+let page: "home" | "library" | "sources" = "home";
 let view: View = "all";
 
 async function start() {
@@ -44,7 +45,7 @@ async function start() {
   search.addEventListener("input", () => ((page = "library"), paint()));
   const tab = (name: typeof page, image: IconName, text: Text) =>
     h("button", { class: "tab", role: "tab", onclick: () => ((page = name), paint()) }, icon(image, 17), h("span", {}, text));
-  const tabs = { home: tab("home", "home", live("In use", "Đang dùng")), library: tab("library", "images", live("Pictures", "Thư viện")) };
+  const tabs = { home: tab("home", "home", live("In use", "Đang dùng")), library: tab("library", "images", live("Pictures", "Thư viện")), sources: tab("sources", "globe", live("Sources", "Nguồn ảnh")) };
 
   // ---- Thanh bên ----
   const tool = (name: IconName, title: Text, run: () => void) => h("button", { class: "flat", title, onclick: run }, icon(name, 17));
@@ -74,13 +75,14 @@ async function start() {
 
   const home = homePage();
   const library = libraryPage();
+  const sources = sourcesPage();
   const stats = h("div", { class: "stats" });
   const backdrop = h("div", { class: "backdrop" });
   document.body.append(
     backdrop,
     toolbar,
-    h("div", { class: "bar-row" }, search, h("div", { class: "tabs", role: "tablist" }, tabs.home, tabs.library), drag("div", "grow tail")),
-    h("div", { class: "work" }, sidebar, splitter, h("div", { class: "center" }, updateBar, h("main", {}, home.el, library.el), stats)),
+    h("div", { class: "bar-row" }, search, h("div", { class: "tabs", role: "tablist" }, tabs.home, tabs.library, tabs.sources), drag("div", "grow tail")),
+    h("div", { class: "work" }, sidebar, splitter, h("div", { class: "center" }, updateBar, h("main", {}, home.el, library.el, sources.el), stats)),
   );
 
   // ---- Vẽ lại ----
@@ -103,9 +105,9 @@ async function start() {
       ...store.library.map((f) => {
         const source = sourceOf(f.path);
         const remove: MenuItem = source
-          ? { label: tr("Turn off this source", "Tắt nguồn này"), icon: "close", run: () => void setSource(source[0], false) }
+          ? { label: tr("Turn off this source", "Tắt nguồn này"), icon: "close", run: () => void setSource(source, false) }
           : { label: tr("Remove from list…", "Bỏ khỏi danh sách…"), icon: "trash", danger: true, run: () => void attempt(() => removeFolder(f.path)) };
-        return node(f.path, source ? "globe" : "folder", source?.[1] ?? f.path.split(/[\\/]/).filter(Boolean).pop() ?? f.path, f.images.length, {
+        return node(f.path, source ? "globe" : "folder", source ? sourceName(source) : (f.path.split(/[\\/]/).filter(Boolean).pop() ?? f.path), f.images.length, {
           class: f.exists ? "" : " missing",
           title: f.exists ? f.path : tr(`${f.path}\nFolder not found`, `${f.path}\nKhông tìm thấy thư mục`),
           oncontextmenu: (e: MouseEvent) =>
@@ -139,10 +141,13 @@ async function start() {
     if (view !== "all" && view !== "skipped" && !store.library.some((f) => f.path === view)) view = "all";
     tabs.home.classList.toggle("on", page === "home");
     tabs.library.classList.toggle("on", page === "library");
+    tabs.sources.classList.toggle("on", page === "sources");
     home.el.hidden = page !== "home";
     library.el.hidden = page !== "library";
+    sources.el.hidden = page !== "sources";
     if (page === "home") home.paint();
-    else library.paint(view, search.value);
+    else if (page === "library") library.paint(view, search.value);
+    else sources.paint();
     paintTree();
     paintStats();
     sidebar.hidden = splitter.hidden = !store.settings.sidebar;

@@ -29,7 +29,7 @@ fn groups(config: &Config, state: &mut State) -> Vec<Vec<String>> {
             .collect()
     };
     let local = images(config.local_folders());
-    let web = images(online::enabled_folders(&config.settings));
+    let web = images(online::enabled_folders(&config.sources));
     // Ảnh đã bị xoá thì quên đi, kẻo danh sách dài mãi.
     let known: HashSet<&String> = local.iter().chain(&web).collect();
     state.seen.retain(|s| known.contains(s));
