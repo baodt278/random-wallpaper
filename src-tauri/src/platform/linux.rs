@@ -178,7 +178,8 @@ pub fn set_autostart(on: bool) -> Result<()> {
     let file = autostart_file()?;
     if on {
         fs::create_dir_all(file.parent().unwrap())?;
-        let exe = std::env::current_exe()?;
+        // Đường dẫn lúc khởi động: sau khi nâng cấp, Linux báo file đang chạy là "… (deleted)".
+        let exe = tauri::utils::platform::current_exe()?;
         fs::write(&file, desktop_entry(&exe.to_string_lossy()))?;
     } else if file.exists() {
         fs::remove_file(&file)?;

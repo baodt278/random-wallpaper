@@ -131,6 +131,10 @@ main { flex: 1; min-height: 0; position: relative; background: var(--panel); }
 dialog .screen { background: var(--bg-c); }
 dialog .screen img { object-fit: contain; }
 
+/* Có bản mới */
+.update-bar { display: flex; align-items: center; gap: 8px; padding: 5px 10px; background: var(--select); border-bottom: 1px solid var(--line); }
+.update-bar button { padding: 3px 11px; }
+
 /* Dòng tình trạng */
 .stats { flex: none; height: 26px; display: flex; align-items: center; gap: 18px; padding: 0 10px; overflow: hidden; white-space: nowrap; font-size: 12px; color: var(--muted); background: var(--panel); border-top: 1px solid var(--line); }
 .stats b { color: var(--text); font-weight: 500; }

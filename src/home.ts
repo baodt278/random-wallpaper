@@ -69,13 +69,29 @@ function onlineOptions() {
   };
   const topic = h("input", { value: s.wallhavenTopic, disabled: store.downloading, placeholder: tr("Topic: mountain, space, city…", "Chủ đề tiếng Anh: mountain, space…"), "aria-label": tr("Topic", "Chủ đề"), spellcheck: false, maxLength: 80 });
   topic.addEventListener("change", () => ((s.wallhavenTopic = topic.value.trim()), void download()));
+  const from = (value: typeof s.pickFrom, text: string, title: string) =>
+    h("button", { class: s.pickFrom === value ? "on" : "", title, onclick: () => ((s.pickFrom = value), changed()) }, text);
+  const any = onlineSources.some(([id]) => s[id]);
   return h(
     "div",
     { class: "options" },
     h("b", { class: "with-icon" }, icon("globe", 17), tr("Free pictures from the web", "Ảnh miễn phí trên mạng")),
     row("bing", tr("Bing: a new landscape every day", "Bing: mỗi ngày một ảnh phong cảnh mới")),
     row("wallhaven", tr("Wallhaven: random wallpapers", "Wallhaven: hình nền ngẫu nhiên"), topic),
-    onlineSources.some(([id]) => s[id]) &&
+    any &&
+      h(
+        "div",
+        { class: "source" },
+        tr("Pick from", "Bốc ảnh từ"),
+        h(
+          "div",
+          { class: "segments" },
+          from("mix", tr("Mix", "Trộn cả hai"), tr("Your pictures and web pictures get equal chances", "Ảnh trên máy và ảnh từ mạng có cơ hội ngang nhau")),
+          from("local", tr("My folders", "Ảnh trên máy"), tr("Only pictures from your folders", "Chỉ ảnh trong các thư mục của bạn")),
+          from("web", tr("Web", "Ảnh từ mạng"), tr("Only downloaded pictures", "Chỉ ảnh tải từ mạng")),
+        ),
+      ),
+    any &&
       h("div", {}, h("button", { disabled: store.downloading, onclick: () => void download() }, store.downloading ? tr("Downloading…", "Đang tải…") : tr("Download new pictures", "Tải ảnh mới"))),
   );
 }

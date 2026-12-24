@@ -81,10 +81,9 @@ pub fn scan(folders: &[String]) -> Vec<Folder> {
         .collect()
 }
 
-/// Bốc một ảnh chưa dùng trong lượt này. Hết ảnh thì sang lượt mới, tránh lặp lại ngay ảnh đang dùng.
+/// Bốc một ảnh trong `pool` chưa dùng ở lượt này. Hết ảnh thì `pool` sang lượt mới,
+/// tránh lặp lại ngay ảnh đang dùng.
 pub fn pick(pool: &[String], seen: &mut Vec<String>, current: &[String]) -> Option<String> {
-    let known: HashSet<&String> = pool.iter().collect();
-    seen.retain(|s| known.contains(s));
     let used: HashSet<&String> = seen.iter().collect();
     let mut fresh: Vec<&String> = pool.iter().filter(|p| !used.contains(p)).collect();
     if fresh.is_empty() {
@@ -92,7 +91,9 @@ pub fn pick(pool: &[String], seen: &mut Vec<String>, current: &[String]) -> Opti
         if fresh.is_empty() {
             fresh = pool.iter().collect();
         }
-        seen.clear();
+        // Chỉ xoá phần của `pool`: ảnh trên máy và ảnh từ mạng đếm lượt riêng.
+        let round: HashSet<&String> = pool.iter().collect();
+        seen.retain(|s| !round.contains(s));
     }
     let chosen = (!fresh.is_empty()).then(|| fresh[fastrand::usize(..fresh.len())].clone())?;
     seen.push(chosen.clone());
@@ -134,11 +135,11 @@ mod tests {
     fn handles_tiny_and_changed_libraries() {
         assert_eq!(pick(&[], &mut vec![], &[]), None);
         let one = names(1);
-        let mut seen = vec!["deleted.jpg".to_string()];
+        let mut seen = vec!["other.jpg".to_string()];
         for _ in 0..3 {
             assert_eq!(pick(&one, &mut seen, &one).unwrap(), "0.jpg");
         }
-        assert_eq!(seen, one);
+        assert_eq!(seen, ["other.jpg", "0.jpg"]);
     }
 
     #[test]

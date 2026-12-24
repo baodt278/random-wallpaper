@@ -17,6 +17,16 @@ pub struct Config {
     pub settings: Settings,
 }
 
+/// Bốc ảnh từ đâu khi có nguồn trên mạng đang bật.
+#[derive(Deserialize, Clone, Copy, PartialEq, Debug)]
+#[serde(rename_all = "camelCase")]
+pub enum PickFrom {
+    /// Mỗi lần bốc, ảnh trên máy và ảnh từ mạng có cơ hội ngang nhau, dù bên nào nhiều ảnh hơn.
+    Mix,
+    Local,
+    Web,
+}
+
 #[derive(Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Settings {
@@ -28,6 +38,7 @@ pub struct Settings {
     pub bing: bool,
     pub wallhaven: bool,
     pub wallhaven_topic: String,
+    pub pick_from: PickFrom,
 }
 
 impl Default for Settings {
@@ -40,19 +51,16 @@ impl Default for Settings {
             bing: false,
             wallhaven: false,
             wallhaven_topic: String::new(),
+            pick_from: PickFrom::Mix,
         }
     }
 }
 
 impl Config {
-    /// Mọi thư mục để bốc ảnh, gồm cả ảnh đã tải từ các nguồn đang bật.
-    pub fn folders(&self) -> Vec<String> {
-        let mut all = self
-            .folders
+    pub fn local_folders(&self) -> Vec<String> {
+        self.folders
             .clone()
-            .unwrap_or_else(crate::platform::default_folders);
-        all.extend(crate::online::enabled_folders(&self.settings));
-        all
+            .unwrap_or_else(crate::platform::default_folders)
     }
 }
 

@@ -1,49 +1,55 @@
 # Random Wallpaper
 
-Mỗi lần mở máy là một ảnh nền và một ảnh khoá mới, bốc ngẫu nhiên từ các thư mục ảnh của bạn. Chạy trên Ubuntu 26.04 (GNOME 50) và Windows 11. Viết bằng Rust và Tauri 2, giao diện theo ngôn ngữ thiết kế của UnixTerm.
+[Tiếng Việt](README.vi.md) · English
 
-![Kiểu Glass](docs/glass.png)
+A new wallpaper and a new lock screen picture every time you log in, picked at random from your own folders or free pictures from the web. For Ubuntu 26.04 (GNOME 50) and Windows 11. Built with Rust and Tauri 2, with the design language of [UnixTerm](https://github.com/baodt278/unixterm). The interface is in English (default) and Vietnamese.
 
-## Cài đặt
+![Glass look](docs/glass.png)
+
+## Install
+
+Download the latest package from [Releases](https://github.com/baodt278/random-wallpaper/releases/latest).
 
 **Ubuntu**
 
 ```bash
-sudo apt install "./Random Wallpaper_0.2.0_amd64.deb"
+sudo apt install ./Random.Wallpaper_*_amd64.deb
 ```
 
-Mở **Random Wallpaper**, bấm **Cài tiện ích** ở tab Đang dùng, rồi đăng xuất và đăng nhập lại một lần. GNOME 50 không cho đặt ảnh khoá riêng, nó luôn lấy ảnh nền làm mờ; tiện ích nhỏ đi kèm sửa đúng chỗ đó.
+Open **Random Wallpaper**, click **Install** on the In use tab, then log out and back in once. GNOME 50 has no separate lock screen picture, it always blurs the wallpaper; the small extension that comes with the app fixes that.
 
-**Windows 11**: chạy file `.exe`. File chưa ký số nên SmartScreen có thể cảnh báo, chọn **More info → Run anyway**. Nếu màn hình khoá vẫn hiện Windows Spotlight, vào **Settings → Personalization → Lock screen** và chọn **Picture**.
+**Windows 11**: run the `.exe`. It is not code-signed, so SmartScreen may warn you: choose **More info → Run anyway**. If the lock screen keeps showing Windows Spotlight, open **Settings → Personalization → Lock screen** and choose **Picture**.
 
-## Cách dùng
+## Features
 
-- Bật/tắt **Tự đổi ảnh mỗi khi mở máy**, chọn đổi ảnh nền, ảnh khoá, hay dùng chung một ảnh.
-- **Thêm thư mục** để dùng ảnh của bạn, tính cả thư mục con. Lúc đầu app dùng bộ ảnh có sẵn của hệ điều hành.
-- Mỗi ảnh được dùng một lần rồi mới lặp lại.
-- **Ảnh miễn phí trên mạng** (tắt sẵn): Bing có ảnh phong cảnh mới mỗi ngày, Wallhaven có hình nền theo chủ đề bạn gõ (tiếng Anh). Ảnh được tải sẵn về máy, mỗi ngày một lần, giữ tối đa 40 ảnh mỗi nguồn. Ảnh thuộc bản quyền của tác giả, chỉ nên dùng làm hình nền cá nhân.
-- Bấm vào ảnh trong **Thư viện** để đặt làm ảnh nền, ảnh khoá, hoặc không bao giờ chọn ảnh đó.
-- Bảy kiểu giao diện: Classic, Modern, Flat, Claude, Glass, Windows, Ubuntu; mỗi kiểu có sáng và tối.
+- **Change pictures every time I log in**: wallpaper, lock screen, or the same picture for both.
+- **Your folders**, including subfolders. The pictures that come with the system are used at first.
+- Every picture is used once before any is repeated.
+- **Free pictures from the web** (off by default): a new landscape from Bing every day, and wallpapers from Wallhaven on a topic you type. They are downloaded ahead of time, at most twice a day, and about 40 are kept per source. They belong to their authors, so use them only as your own wallpaper.
+- **Pick from**: mix both (equal chances), only your folders, or only the web.
+- Click a picture in **Pictures** to use it now or never pick it again.
+- **Seven looks**: Classic, Modern, Flat, Claude, Glass, Windows and Ubuntu, each in light and dark.
+- **Updates**: checks GitHub once a day and installs only when you click. Downloads are verified against GitHub's SHA-256. Turn it off in Settings.
 
-## Giới hạn
+## Known limits
 
-- Định dạng: JPG, PNG; thêm WebP trên Ubuntu, BMP trên Windows. Chưa có ảnh động.
-- Đổi ảnh lúc đăng nhập. Máy chỉ ngủ rồi thức dậy thì ảnh giữ nguyên.
-- Ubuntu: màn hình nhập mật khẩu ngay sau khi bật máy là của hệ thống (GDM), app không đổi ảnh ở đó.
-- Tiện ích màn hình khoá chỉ khai báo cho GNOME 50. Lên bản GNOME mới cần kiểm tra lại `src-tauri/extension/`.
+- JPG and PNG, plus WebP on Ubuntu and BMP on Windows. No animated wallpapers.
+- Pictures change at login, not when the computer wakes from sleep.
+- Ubuntu: the password screen right after power-on belongs to the system (GDM) and is not changed.
+- The lock screen extension is declared for GNOME 50 only. Check `src-tauri/extension/` before moving to a newer GNOME.
 
-## Dữ liệu lưu ở đâu
+## Where your data lives
 
-| Thứ | Ubuntu | Windows |
+| What | Ubuntu | Windows |
 | --- | --- | --- |
-| Cài đặt, trạng thái | `~/.config/random-wallpaper/` | `%APPDATA%\random-wallpaper\` |
-| Ảnh thu nhỏ | `~/.cache/random-wallpaper/` | `%LOCALAPPDATA%\random-wallpaper\` |
-| Ảnh tải từ mạng | `~/.local/share/random-wallpaper/` | `%LOCALAPPDATA%\random-wallpaper\` |
-| Chạy lúc đăng nhập | `~/.config/autostart/random-wallpaper.desktop` | `HKCU\...\CurrentVersion\Run` |
+| Settings and state | `~/.config/random-wallpaper/` | `%APPDATA%\random-wallpaper\` |
+| Thumbnails | `~/.cache/random-wallpaper/` | `%LOCALAPPDATA%\random-wallpaper\` |
+| Web pictures | `~/.local/share/random-wallpaper/` | `%LOCALAPPDATA%\random-wallpaper\` |
+| Start at login | `~/.config/autostart/random-wallpaper.desktop` | `HKCU\...\CurrentVersion\Run` |
 
-App chỉ kết nối mạng khi bạn bật Bing hoặc Wallhaven, và chỉ gửi đi chủ đề bạn gõ.
+The app goes online only to check GitHub for updates (can be turned off) and to fetch pictures from Bing and Wallhaven once you enable them. The only thing it sends is the topic you type.
 
-## Phát triển
+## Development
 
 ```bash
 npm install
@@ -51,4 +57,4 @@ npm run tauri dev
 npm run tauri build -- --bundles deb
 ```
 
-`random-wallpaper --shuffle` đổi ảnh rồi thoát, không mở cửa sổ; đây là lệnh chạy lúc đăng nhập. Gói Windows do `.github/workflows/build.yml` build.
+`random-wallpaper --shuffle` changes the pictures and exits without opening a window; this is what runs at login. To release: set the same version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`, then push a `v1.2.3` tag. GitHub builds the Ubuntu and Windows packages and attaches them to the release.

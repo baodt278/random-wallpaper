@@ -7,9 +7,10 @@ import { homePage } from "./home";
 import { live, tr, type Text } from "./i18n";
 import { allImages, libraryPage, type View } from "./library";
 import { changed, flush, loadStore, onChange, rescan, sourceOf, store } from "./store";
+import { checkUpdates, updateBar } from "./updates";
 import "./style.css";
 import "./looks.css";
-import { attempt, field, menu, modal, type MenuItem } from "./ui";
+import { attempt, check, field, menu, modal, type MenuItem } from "./ui";
 
 let page: "home" | "library" = "home";
 let view: View = "all";
@@ -32,7 +33,7 @@ async function start() {
     big("addFolder", live("Add folder", "Thêm thư mục"), live("Add a folder with pictures (Ctrl+O)", "Thêm thư mục ảnh (Ctrl+O)"), () => void attempt(addFolder)),
     big("sidebar", live("Sidebar", "Thanh bên"), live("Show/hide the sidebar (Ctrl+B)", "Ẩn/hiện thanh bên (Ctrl+B)"), toggleSidebar),
     h("i", { class: "sep" }),
-    big("settings", live("Settings", "Cài đặt"), live("Language and look", "Ngôn ngữ và giao diện"), () => void openSettings()),
+    big("settings", live("Settings", "Cài đặt"), live("Language, look and updates", "Ngôn ngữ, giao diện và cập nhật"), () => void openSettings()),
     big("help", live("Help", "Trợ giúp"), live("Shortcuts and tips", "Phím tắt và mẹo"), () => void openHelp()),
     drag("span", "grow"),
     windowButtons(),
@@ -79,7 +80,7 @@ async function start() {
     backdrop,
     toolbar,
     h("div", { class: "bar-row" }, search, h("div", { class: "tabs", role: "tablist" }, tabs.home, tabs.library), drag("div", "grow tail")),
-    h("div", { class: "work" }, sidebar, splitter, h("div", { class: "center" }, h("main", {}, home.el, library.el), stats)),
+    h("div", { class: "work" }, sidebar, splitter, h("div", { class: "center" }, updateBar, h("main", {}, home.el, library.el), stats)),
   );
 
   // ---- Vẽ lại ----
@@ -176,6 +177,7 @@ async function start() {
   });
   void getCurrentWindow().onCloseRequested(() => flush());
 
+  setTimeout(() => void checkUpdates(false), 3000);
   await rescan();
 }
 
@@ -216,14 +218,22 @@ async function openSettings() {
   const lang = h("select", {}, h("option", { value: "en" }, "English"), h("option", { value: "vi" }, "Tiếng Việt"));
   lang.value = store.settings.lang;
   const appearance = appearanceFields();
+  const auto = check(tr("Check for updates once a day", "Mỗi ngày tự kiểm tra bản mới"), store.settings.autoUpdate);
+  const checkNow = h("button", { type: "button", onclick: () => void checkUpdates(true) }, tr("Check now", "Kiểm tra ngay"));
   const ok = await modal({
     title: tr("Settings", "Cài đặt"),
     ok: tr("Save", "Lưu"),
-    body: [field(tr("Language", "Ngôn ngữ"), lang), ...appearance.fields],
+    body: [
+      field(tr("Language", "Ngôn ngữ"), lang),
+      ...appearance.fields,
+      h("h3", {}, tr("Updates", "Cập nhật")),
+      h("div", { class: "row-controls" }, auto.el, h("span", { class: "grow" }), checkNow),
+    ],
     value: () => true,
   });
   if (!ok) return appearance.restore();
   store.settings.lang = lang.value as typeof store.settings.lang;
+  store.settings.autoUpdate = auto.input.checked;
   changed();
 }
 

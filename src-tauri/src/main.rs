@@ -7,6 +7,7 @@ mod online;
 mod platform;
 mod shuffle;
 mod thumbs;
+mod update;
 
 use config::State;
 use percent_encoding::percent_decode_str;
@@ -103,6 +104,25 @@ fn online_refresh() -> Reply<online::Status> {
     online::refresh(true).map_err(text)
 }
 
+#[tauri::command(async)]
+fn update_check() -> Reply<Option<update::UpdateInfo>> {
+    update::check().map_err(text)
+}
+
+#[tauri::command(async)]
+fn update_apply(app: tauri::AppHandle) -> Reply<()> {
+    update::apply().map_err(text)?;
+    if cfg!(windows) {
+        app.exit(0);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn relaunch(app: tauri::AppHandle) {
+    app.request_restart();
+}
+
 /// Ảnh 4K giải mã ra hàng chục MB, nên chỉ thu nhỏ vài ảnh cùng lúc.
 static DECODERS: Semaphore = Semaphore::const_new(4);
 
@@ -166,7 +186,10 @@ fn main() {
             set_autostart,
             set_lock_support,
             online_status,
-            online_refresh
+            online_refresh,
+            update_check,
+            update_apply,
+            relaunch
         ])
         .run(tauri::generate_context!())
         .expect("error while running Random Wallpaper");

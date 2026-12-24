@@ -33,6 +33,12 @@ export interface Fetch {
 export type OnlineSource = "bing" | "wallhaven";
 export type OnlineStatus = Record<OnlineSource, Fetch>;
 
+export interface Update {
+  version: string;
+  page: string;
+  size: number;
+}
+
 export interface Environment {
   version: string;
   windows: boolean;
@@ -55,6 +61,9 @@ export const api = {
   setLockSupport: (on: boolean) => invoke<LockSupport>("set_lock_support", { on }),
   onlineStatus: () => invoke<OnlineStatus>("online_status"),
   onlineRefresh: () => invoke<OnlineStatus>("online_refresh"),
+  updateCheck: () => invoke<Update | null>("update_check"),
+  updateApply: () => invoke<void>("update_apply"),
+  relaunch: () => invoke<void>("relaunch"),
 };
 
 /** Địa chỉ ảnh thu nhỏ do phần Rust tạo. */

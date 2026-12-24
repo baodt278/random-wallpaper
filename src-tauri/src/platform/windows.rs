@@ -81,7 +81,7 @@ pub fn autostart() -> bool {
 pub fn set_autostart(on: bool) -> Result<()> {
     let key = CURRENT_USER.create(RUN)?;
     if on {
-        let exe = std::env::current_exe()?;
+        let exe = tauri::utils::platform::current_exe()?;
         key.set_string(NAME, format!("\"{}\" --shuffle", exe.display()))?;
     } else if autostart() {
         key.remove_value(NAME)?;

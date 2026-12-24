@@ -1,9 +1,9 @@
 //! Đổi ảnh: chọn ngẫu nhiên hoặc đặt đúng ảnh được chỉ định.
 
 use crate::{
-    config::{self, State},
+    config::{self, Config, PickFrom, State},
     lang::tr,
-    library, platform, trf,
+    library, online, platform, trf,
 };
 use anyhow::{bail, Result};
 use serde::Deserialize;
@@ -17,18 +17,54 @@ pub enum Target {
     Both,
 }
 
+/// Các nhóm ảnh để bốc. Mỗi lần bốc chọn nhóm trước rồi mới chọn ảnh.
+fn groups(config: &Config, state: &mut State) -> Vec<Vec<String>> {
+    let skipped: HashSet<&String> = config.skipped.iter().collect();
+    let images = |folders: Vec<String>| -> Vec<String> {
+        library::scan(&folders)
+            .into_iter()
+            .flat_map(|f| f.images)
+            .map(|i| i.path)
+            .filter(|p| !skipped.contains(p))
+            .collect()
+    };
+    let local = images(config.local_folders());
+    let web = images(online::enabled_folders(&config.settings));
+    // Ảnh đã bị xoá thì quên đi, kẻo danh sách dài mãi.
+    let known: HashSet<&String> = local.iter().chain(&web).collect();
+    state.seen.retain(|s| known.contains(s));
+    choose(local, web, config.settings.pick_from)
+}
+
+fn choose(local: Vec<String>, web: Vec<String>, from: PickFrom) -> Vec<Vec<String>> {
+    match from {
+        PickFrom::Mix => vec![local, web],
+        // Chưa có ảnh nào ở bên được chọn thì dùng tạm bên kia, còn hơn không đổi được ảnh.
+        PickFrom::Local if !local.is_empty() => vec![local],
+        PickFrom::Web if !web.is_empty() => vec![web],
+        _ => vec![local, web],
+    }
+}
+
 /// Bốc ảnh cho tới khi được ảnh mở được, để file hỏng không làm màn hình đen.
-fn pick(pool: &mut Vec<String>, state: &mut State) -> Result<String> {
+fn pick(groups: &mut Vec<Vec<String>>, state: &mut State) -> Result<String> {
     let current: Vec<String> = [&state.wallpaper, &state.lock]
         .into_iter()
         .flatten()
         .cloned()
         .collect();
-    while let Some(path) = library::pick(pool, &mut state.seen, &current) {
-        if image::image_dimensions(&path).is_ok() {
-            return Ok(path);
+    loop {
+        groups.retain(|g| !g.is_empty());
+        if groups.is_empty() {
+            break;
         }
-        pool.retain(|p| *p != path);
+        let i = fastrand::usize(..groups.len());
+        if let Some(path) = library::pick(&groups[i], &mut state.seen, &current) {
+            if image::image_dimensions(&path).is_ok() {
+                return Ok(path);
+            }
+            groups[i].retain(|p| *p != path);
+        }
     }
     bail!(tr(
         "No usable pictures found. Add a folder with pictures.",
@@ -62,13 +98,7 @@ pub fn random(target: Target) -> Result<State> {
     let config = config::load()?;
     let mut state = config::load_state()?;
     let result = (|| {
-        let skipped: HashSet<&String> = config.skipped.iter().collect();
-        let mut pool: Vec<String> = library::scan(&config.folders())
-            .into_iter()
-            .flat_map(|f| f.images)
-            .map(|i| i.path)
-            .filter(|p| !skipped.contains(p))
-            .collect();
+        let mut pool = groups(&config, &mut state);
         let first = pick(&mut pool, &mut state)?;
         if target != Target::Both || config.settings.same_image {
             return apply(&first, target, &mut state);
@@ -101,4 +131,46 @@ pub fn at_login() -> Result<()> {
         (false, false) => return Ok(()),
     };
     random(target).map(|_| ())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mixes_both_sides_evenly_and_falls_back() {
+        let dir = tempfile::tempdir().unwrap();
+        let make = |prefix: &str, n: usize| -> Vec<String> {
+            (0..n)
+                .map(|i| {
+                    let path = dir.path().join(format!("{prefix}{i}.png"));
+                    image::RgbImage::new(1, 1).save(&path).unwrap();
+                    path.to_str().unwrap().to_string()
+                })
+                .collect()
+        };
+        let (local, web) = (make("local", 60), make("web", 3));
+        let count_web = |from| {
+            let mut groups = choose(local.clone(), web.clone(), from);
+            let mut state = State::default();
+            (0..400)
+                .filter(|_| pick(&mut groups, &mut state).unwrap().contains("web"))
+                .count()
+        };
+        // 3 ảnh mạng vẫn được khoảng một nửa số lần, không bị 60 ảnh trên máy lấn át.
+        let mixed = count_web(PickFrom::Mix);
+        assert!((120..280).contains(&mixed), "{mixed}");
+        assert_eq!(count_web(PickFrom::Local), 0);
+        assert_eq!(count_web(PickFrom::Web), 400);
+        assert_eq!(choose(local.clone(), vec![], PickFrom::Web)[0], local);
+    }
+
+    #[test]
+    fn skips_broken_files_and_reports_an_empty_library() {
+        let dir = tempfile::tempdir().unwrap();
+        let bad = dir.path().join("bad.png");
+        std::fs::write(&bad, "not a picture").unwrap();
+        let mut groups = vec![vec![bad.to_str().unwrap().to_string()], vec![]];
+        assert!(pick(&mut groups, &mut State::default()).is_err());
+    }
 }

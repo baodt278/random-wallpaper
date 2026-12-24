@@ -4,7 +4,7 @@ import { setLang, tr, type Lang } from "./i18n";
 import { toast } from "./ui";
 
 const defaults = {
-  lang: (navigator.language.startsWith("vi") ? "vi" : "en") as Lang,
+  lang: "en" as Lang,
   look: "classic" as Look,
   theme: "auto" as "auto" | "light" | "dark",
   /** Phần trăm; dưới 100 thì nhìn xuyên thấy màn hình phía sau. */
@@ -18,6 +18,10 @@ const defaults = {
   bing: false,
   wallhaven: false,
   wallhavenTopic: "",
+  /** Bốc ảnh từ đâu khi có nguồn trên mạng đang bật. */
+  pickFrom: "mix" as "mix" | "local" | "web",
+  autoUpdate: true,
+  lastUpdateCheck: 0,
 };
 export type Settings = typeof defaults;
 
