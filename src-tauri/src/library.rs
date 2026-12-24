@@ -1,0 +1,161 @@
+//! Tìm ảnh trong các thư mục và bốc ngẫu nhiên.
+
+use crate::platform::FORMATS;
+use serde::Serialize;
+use std::{
+    collections::HashSet,
+    fs,
+    path::Path,
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+#[derive(Serialize)]
+pub struct Image {
+    pub path: String,
+    pub name: String,
+    pub size: u64,
+    pub modified: u64,
+}
+
+#[derive(Serialize)]
+pub struct Folder {
+    pub path: String,
+    pub exists: bool,
+    pub images: Vec<Image>,
+}
+
+pub fn supported(path: &Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| FORMATS.contains(&e.to_ascii_lowercase().as_str()))
+}
+
+pub fn seconds(t: SystemTime) -> u64 {
+    t.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
+}
+
+/// Thư mục con cũng được tính; bỏ qua mục ẩn, lối tắt tới thư mục khác và file không đọc được.
+fn walk(dir: &Path, out: &mut Vec<Image>) {
+    for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
+        let path = entry.path();
+        let Some(name) = entry.file_name().to_str().map(String::from) else {
+            continue;
+        };
+        if name.starts_with('.') {
+            continue;
+        }
+        if entry.file_type().is_ok_and(|t| t.is_dir()) {
+            walk(&path, out);
+        } else if supported(&path) {
+            let (Some(text), Ok(meta)) = (path.to_str(), fs::metadata(&path)) else {
+                continue;
+            };
+            if meta.is_file() && meta.len() > 0 {
+                out.push(Image {
+                    path: text.into(),
+                    name,
+                    size: meta.len(),
+                    modified: meta.modified().map_or(0, seconds),
+                });
+            }
+        }
+    }
+}
+
+pub fn scan(folders: &[String]) -> Vec<Folder> {
+    // Thư mục lồng nhau thì mỗi ảnh chỉ tính một lần, cho thư mục đứng trước.
+    let mut taken = HashSet::new();
+    folders
+        .iter()
+        .map(|f| {
+            let mut images = vec![];
+            walk(Path::new(f), &mut images);
+            images.retain(|i| taken.insert(i.path.clone()));
+            images.sort_by_cached_key(|i| i.name.to_lowercase());
+            Folder {
+                path: f.clone(),
+                exists: Path::new(f).is_dir(),
+                images,
+            }
+        })
+        .collect()
+}
+
+/// Bốc một ảnh chưa dùng trong lượt này. Hết ảnh thì sang lượt mới, tránh lặp lại ngay ảnh đang dùng.
+pub fn pick(pool: &[String], seen: &mut Vec<String>, current: &[String]) -> Option<String> {
+    let known: HashSet<&String> = pool.iter().collect();
+    seen.retain(|s| known.contains(s));
+    let used: HashSet<&String> = seen.iter().collect();
+    let mut fresh: Vec<&String> = pool.iter().filter(|p| !used.contains(p)).collect();
+    if fresh.is_empty() {
+        fresh = pool.iter().filter(|p| !current.contains(p)).collect();
+        if fresh.is_empty() {
+            fresh = pool.iter().collect();
+        }
+        seen.clear();
+    }
+    let chosen = (!fresh.is_empty()).then(|| fresh[fastrand::usize(..fresh.len())].clone())?;
+    seen.push(chosen.clone());
+    Some(chosen)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn names(n: usize) -> Vec<String> {
+        (0..n).map(|i| format!("{i}.jpg")).collect()
+    }
+
+    #[test]
+    fn shows_every_image_before_repeating() {
+        let pool = names(20);
+        let mut seen = vec![];
+        for _ in 0..5 {
+            let round: HashSet<_> = pool
+                .iter()
+                .map(|_| pick(&pool, &mut seen, &[]).unwrap())
+                .collect();
+            assert_eq!(round.len(), 20);
+        }
+    }
+
+    #[test]
+    fn a_new_round_does_not_start_with_the_current_image() {
+        let pool = names(2);
+        for _ in 0..50 {
+            let mut seen = pool.clone();
+            let current = ["0.jpg".to_string()];
+            assert_eq!(pick(&pool, &mut seen, &current).unwrap(), "1.jpg");
+        }
+    }
+
+    #[test]
+    fn handles_tiny_and_changed_libraries() {
+        assert_eq!(pick(&[], &mut vec![], &[]), None);
+        let one = names(1);
+        let mut seen = vec!["deleted.jpg".to_string()];
+        for _ in 0..3 {
+            assert_eq!(pick(&one, &mut seen, &one).unwrap(), "0.jpg");
+        }
+        assert_eq!(seen, one);
+    }
+
+    #[test]
+    fn scans_subfolders_once_and_skips_other_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let sub = dir.path().join("sub");
+        fs::create_dir(&sub).unwrap();
+        fs::create_dir(dir.path().join(".hidden")).unwrap();
+        for f in ["b.JPG", "a.png", "notes.txt", ".hidden/x.jpg", "sub/c.jpeg"] {
+            fs::write(dir.path().join(f), "x").unwrap();
+        }
+        fs::write(dir.path().join("empty.jpg"), "").unwrap();
+        let text = |p: &Path| p.to_str().unwrap().to_string();
+        let found = scan(&[text(dir.path()), text(&sub), "/no/such/folder".into()]);
+        let list = |i: usize| -> Vec<_> { found[i].images.iter().map(|x| x.name.as_str()).collect() };
+        assert_eq!(list(0), ["a.png", "b.JPG", "c.jpeg"]);
+        assert!(list(1).is_empty() && found[1].exists);
+        assert!(!found[2].exists);
+    }
+}

@@ -1,0 +1,43 @@
+[package]
+name = "random-wallpaper"
+version = "0.1.0"
+description = "Random wallpaper and lock screen picture at every login, for Ubuntu and Windows 11"
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+tokio = { version = "1", features = ["sync"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+anyhow = "1"
+dirs = "6"
+fastrand = "2"
+tempfile = "3"
+percent-encoding = "2"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "bmp"] }
+
+[target.'cfg(unix)'.dependencies]
+url = "2"
+
+[target.'cfg(windows)'.dependencies]
+windows-registry = "0.6"
+windows = { version = "0.62", features = [
+  "Storage_Streams",
+  "Foundation",
+  "System_UserProfile",
+  "Win32_System_Com",
+  "Win32_UI_Shell",
+] }
+
+[profile.release]
+strip = true
+lto = "thin"
+
+# Giải mã ảnh 4K ở bản debug chậm hàng chục lần nếu không tối ưu thư viện.
+[profile.dev.package."*"]
+opt-level = 3

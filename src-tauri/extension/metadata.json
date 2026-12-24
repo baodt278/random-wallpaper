@@ -1,0 +1,7 @@
+{
+  "uuid": "random-wallpaper@baodt278.github.io",
+  "name": "Random Wallpaper Lock Screen",
+  "description": "Shows the lock screen picture chosen by Random Wallpaper instead of the blurred desktop wallpaper.",
+  "shell-version": ["50"],
+  "session-modes": ["user", "unlock-dialog"]
+}
