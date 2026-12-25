@@ -2,7 +2,7 @@ import { bind, Live } from "./i18n";
 
 type Child = Node | string | Live | null | undefined | false;
 
-/** Tạo phần tử. Chuỗi luôn vào dạng text node nên tên file không thể chèn HTML. */
+/** Makes an element. Strings always become text nodes, so no file name or message can bring HTML in. */
 export function h<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   props: Record<string, unknown> = {},
@@ -59,21 +59,4 @@ export function icon(name: IconName, size = 16): HTMLElement {
   const el = h("span", { class: "icon", style: `width:${size}px;height:${size}px` });
   el.innerHTML = `<svg viewBox="0 0 24 24" width="${size}" height="${size}">${ICONS[name]}</svg>`;
   return el;
-}
-
-export function formatSize(n: number): string {
-  if (n < 1024) return `${n} B`;
-  const units = ["KB", "MB", "GB", "TB"];
-  let i = -1;
-  do {
-    n /= 1024;
-    i++;
-  } while (n >= 1024 && i < units.length - 1);
-  return `${n.toFixed(n < 10 ? 1 : 0)} ${units[i]}`;
-}
-
-export function formatTime(seconds: number): string {
-  const d = new Date(seconds * 1000);
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }

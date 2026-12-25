@@ -15,10 +15,10 @@ export interface Folder {
 }
 
 export type Target = "wallpaper" | "lock" | "both";
-/** missing: cần cài tiện ích GNOME; relogin: đã cài, chờ đăng nhập lại. */
+/** missing: the GNOME extension has to be installed; relogin: installed, waiting for the next login. */
 export type LockSupport = "missing" | "relogin" | "ready";
 
-/** Phần Rust ghi, giao diện chỉ đọc. */
+/** Written by the Rust side, the window only reads it. */
 export interface State {
   wallpaper: string | null;
   lock: string | null;
@@ -26,7 +26,7 @@ export interface State {
   error: string | null;
 }
 
-/** Nguồn ảnh trên mạng. Nguồn có sẵn chỉ dùng `id`, nguồn tự thêm có `name` và `url`. */
+/** A source of pictures on the web. Built-in ones only use `id`; those people add also have `name` and `url`. */
 export interface Source {
   id: string;
   on: boolean;
@@ -34,14 +34,14 @@ export interface Source {
   name: string;
   url: string;
 }
-/** Tiến độ tải của một nguồn. */
+/** How far the download of a source is. */
 export interface Progress {
   id: string;
   done: number;
   total: number;
   percent: number;
 }
-/** Kết quả tải gần nhất của từng nguồn, theo `id`. */
+/** The result of the last download of each source, by `id`. */
 export interface OnlineStatus {
   sources: Record<string, { at: number; error: string | null }>;
 }
@@ -53,14 +53,17 @@ export interface Update {
 }
 
 export interface Environment {
+  name: string;
   version: string;
   windows: boolean;
+  updates: boolean;
   defaultFolders: string[];
   autostart: boolean;
   lockSupport: LockSupport;
   onlineFolder: string;
 }
 
+/** Every call to the Rust side, and nowhere else. tools/check_app.py compares this list with main.rs. */
 export const api = {
   environment: () => invoke<Environment>("environment"),
   setLanguage: (lang: string) => invoke<void>("set_language", { lang }),
@@ -82,5 +85,5 @@ export const api = {
   relaunch: () => invoke<void>("relaunch"),
 };
 
-/** Địa chỉ ảnh thu nhỏ do phần Rust tạo. */
+/** The address of a small picture made by the Rust side. */
 export const thumb = (path: string, width: 320 | 960) => `${convertFileSrc(path, "thumb")}?w=${width}`;

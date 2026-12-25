@@ -2,7 +2,8 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { addFolder, catchUp, removeFolder, reveal, setSource, shuffle, syncDaily } from "./actions";
 import { api, thumb } from "./api";
 import { appearanceFields, applyAppearance } from "./appearance";
-import { formatTime, h, icon, type IconName } from "./dom";
+import { formatTime } from "./core";
+import { h, icon, type IconName } from "./dom";
 import { homePage } from "./home";
 import { live, tr, type Text } from "./i18n";
 import { allImages, libraryPage, type View } from "./library";
@@ -12,6 +13,7 @@ import { checkUpdates, updateBar } from "./updates";
 import "./style.css";
 import "./looks.css";
 import { attempt, check, field, menu, modal, type MenuItem } from "./ui";
+import { windowButtons } from "./window";
 
 let page: "home" | "library" | "sources" = "home";
 let view: View = "all";
@@ -21,7 +23,7 @@ async function start() {
   document.documentElement.dataset.os = store.env.windows ? "windows" : "linux";
   applyAppearance();
 
-  // ---- Thanh công cụ ----
+  // ---- Toolbar ----
   const big = (name: IconName, text: Text, title: Text, run: () => void) => h("button", { class: "big", title, onclick: run }, icon(name, 26), h("span", {}, text));
   const drag = (tag: "span" | "div", cls: string) => h(tag, { class: cls, "data-drag": "" });
   const toolbar = h(
@@ -40,14 +42,14 @@ async function start() {
     windowButtons(),
   );
 
-  // ---- Tìm ảnh + tab ----
+  // ---- Search and tabs ----
   const search = h("input", { type: "search", placeholder: live("Find a picture by name", "Tìm ảnh theo tên"), spellcheck: false, "aria-label": live("Find a picture", "Tìm ảnh") });
   search.addEventListener("input", () => ((page = "library"), paint()));
   const tab = (name: typeof page, image: IconName, text: Text) =>
     h("button", { class: "tab", role: "tab", onclick: () => ((page = name), paint()) }, icon(image, 17), h("span", {}, text));
   const tabs = { home: tab("home", "home", live("In use", "Đang dùng")), library: tab("library", "images", live("Pictures", "Thư viện")), sources: tab("sources", "globe", live("Sources", "Nguồn ảnh")) };
 
-  // ---- Thanh bên ----
+  // ---- Sidebar ----
   const tool = (name: IconName, title: Text, run: () => void) => h("button", { class: "flat", title, onclick: run }, icon(name, 17));
   const tree = h("div", { class: "tree" });
   const sidebar = h(
@@ -85,7 +87,7 @@ async function start() {
     h("div", { class: "work" }, sidebar, splitter, h("div", { class: "center" }, updateBar, h("main", {}, home.el, library.el, sources.el), stats)),
   );
 
-  // ---- Vẽ lại ----
+  // ---- Drawing again ----
   function node(target: View, name: IconName, text: string, count: number, props: Record<string, unknown> = {}) {
     const on = page === "library" && view === target;
     return h(
@@ -184,43 +186,10 @@ async function start() {
 
   void api.onProgress(sources.progress);
   addEventListener("focus", () => void attempt(catchUp));
-  // Ghi lại đường dẫn chương trình cho bộ hẹn giờ, phòng khi nó đã đổi chỗ.
+  // Writes the path of the program into the timer again, in case the program has moved.
   void syncDaily();
   setTimeout(() => void checkUpdates(false), 3000);
   await rescan();
-}
-
-/** Cửa sổ không có thanh tiêu đề của hệ thống nên tự vẽ ba nút này. */
-function windowButtons() {
-  const win = getCurrentWindow();
-  const button = (name: IconName, title: Text, run: () => void) => h("button", { class: `win ${name}`, title, onclick: run }, icon(name, 16));
-  const max = button("maximize", live("Maximize / restore", "Phóng to / thu lại"), () => void win.toggleMaximize());
-  const sync = async () => {
-    const full = (await win.isMaximized()) || (await win.isFullscreen());
-    max.replaceChildren(icon(full ? "restore" : "maximize", 16));
-    document.body.classList.toggle("floating", !full);
-  };
-  void win.onResized(() => void sync());
-  void sync();
-  // Không dùng data-tauri-drag-region: nó giao chuột cho trình quản lý cửa sổ ngay khi nhấn,
-  // nên trên Linux cú nhấp thứ hai không bao giờ tới đây. Chỉ kéo khi chuột đã nhích đi.
-  let from: { x: number; y: number } | null = null;
-  const onDrag = (e: Event) => (e.target as Element).hasAttribute("data-drag");
-  addEventListener("mousedown", (e) => (from = e.button === 0 && onDrag(e) ? { x: e.screenX, y: e.screenY } : null));
-  addEventListener("mouseup", () => (from = null));
-  addEventListener("mousemove", (e) => {
-    if (!from || Math.hypot(e.screenX - from.x, e.screenY - from.y) < 4) return;
-    from = null;
-    void win.startDragging();
-  });
-  addEventListener("dblclick", (e) => onDrag(e) && void win.toggleMaximize());
-  return h(
-    "div",
-    { class: "wins" },
-    button("minimize", live("Minimize", "Thu nhỏ"), () => void win.minimize()),
-    max,
-    button("close", live("Close", "Đóng"), () => void win.close()),
-  );
 }
 
 async function openSettings() {

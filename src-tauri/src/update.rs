@@ -1,14 +1,21 @@
-//! Tự cập nhật từ GitHub Releases: tải gói cài, đối chiếu SHA-256 do GitHub công bố, rồi cài.
-//! Ubuntu cài gói .deb bằng `pkexec apt-get` (hệ thống hỏi mật khẩu), Windows chạy bộ cài .exe.
+//! Updates from GitHub Releases: download the package, compare it with the SHA-256 GitHub publishes, install.
+//! Ubuntu installs the .deb through `pkexec apt-get` (the system asks for the password), Windows runs the .exe.
 
-use crate::{lang::tr, trf};
+use crate::{app, lang::tr, trf};
 use anyhow::{anyhow, bail, Result};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::{io::Read, path::Path, time::Duration};
 
-const LATEST: &str = "https://api.github.com/repos/baodt278/random-wallpaper/releases/latest";
-const DOWNLOAD_PREFIX: &str = "https://github.com/baodt278/random-wallpaper/releases/download/";
+fn latest() -> String {
+    format!("https://api.github.com/repos/{}/releases/latest", app::REPO)
+}
+
+/// Packages only ever come from this repository, whatever address the answer contains.
+fn download_prefix() -> String {
+    format!("https://github.com/{}/releases/download/", app::REPO)
+}
+
 const MAX_SIZE: u64 = 200 * 1024 * 1024;
 
 #[derive(Serialize, Clone)]
@@ -26,7 +33,7 @@ fn agent(timeout: u64) -> ureq::Agent {
     ureq::AgentBuilder::new()
         .timeout_connect(Duration::from_secs(10))
         .timeout(Duration::from_secs(timeout))
-        .user_agent("random-wallpaper-updater")
+        .user_agent(app::ID)
         .build()
 }
 
@@ -47,14 +54,14 @@ fn suffix() -> &'static str {
     }
 }
 
-/// Chọn gói phù hợp trong câu trả lời của GitHub; None nếu không có gì mới hơn.
+/// The package for this computer in GitHub's answer, None when nothing is newer.
 fn pick(release: &serde_json::Value, current: &str) -> Option<UpdateInfo> {
     let tag = release["tag_name"].as_str()?;
     if release["draft"] == true || release["prerelease"] == true || numbers(tag) <= numbers(current)
     {
         return None;
     }
-    // Release vừa tạo mà CI chưa đính kèm xong gói thì coi như chưa có.
+    // A release can exist before its packages are uploaded. Then there is no update yet.
     let asset = release["assets"]
         .as_array()?
         .iter()
@@ -64,7 +71,7 @@ fn pick(release: &serde_json::Value, current: &str) -> Option<UpdateInfo> {
         .as_str()?
         .strip_prefix("sha256:")?
         .to_lowercase();
-    (url.starts_with(DOWNLOAD_PREFIX) && sha256.len() == 64).then(|| UpdateInfo {
+    (url.starts_with(&download_prefix()) && sha256.len() == 64).then(|| UpdateInfo {
         version: tag.trim_start_matches('v').into(),
         page: release["html_url"].as_str().unwrap_or_default().into(),
         size: asset["size"].as_u64().unwrap_or(0),
@@ -74,13 +81,16 @@ fn pick(release: &serde_json::Value, current: &str) -> Option<UpdateInfo> {
 }
 
 pub fn check() -> Result<Option<UpdateInfo>> {
+    if app::REPO.is_empty() {
+        return Ok(None);
+    }
     let response = agent(20)
-        .get(LATEST)
+        .get(&latest())
         .set("Accept", "application/vnd.github+json")
         .call();
     let body = match response {
         Ok(r) => r.into_string()?,
-        // Chưa có bản phát hành nào.
+        // No release has been made yet.
         Err(ureq::Error::Status(404, _)) => return Ok(None),
         Err(e) => bail!(trf!(
             "Could not check for updates: {e}",
@@ -111,28 +121,26 @@ fn download(info: &UpdateInfo, dir: &Path) -> Result<std::path::PathBuf> {
             "File tải về không khớp mã SHA-256 của GitHub, đã huỷ cập nhật"
         ));
     }
-    let path = dir.join(format!("random-wallpaper_{}{}", info.version, suffix()));
+    let path = dir.join(format!("update_{}{}", info.version, suffix()));
     std::fs::write(&path, data)?;
     Ok(path)
 }
 
-/// Tải và cài bản mới nhất. Ubuntu: xong thì ứng dụng cần mở lại.
-/// Windows: bộ cài vừa được chạy, ứng dụng phải thoát ngay để nó ghi đè được file.
+/// Downloads and installs the newest version. On Ubuntu the app has to be reopened afterwards.
+/// On Windows the installer is now running and the app must quit at once, or its files cannot be replaced.
 pub fn apply() -> Result<()> {
     let info =
         check()?.ok_or_else(|| anyhow!(tr("Already up to date", "Đang dùng bản mới nhất")))?;
-    let dir = tempfile::Builder::new()
-        .prefix("random-wallpaper-update-")
-        .tempdir()?;
+    let dir = tempfile::Builder::new().prefix("app-update-").tempdir()?;
     let path = download(&info, dir.path())?;
     install(&path)?;
-    // Bộ cài Windows còn đang đọc file này nên không xoá.
+    // The Windows installer is still reading this file, so it must stay.
     #[cfg(windows)]
     let _ = dir.keep();
     Ok(())
 }
 
-/// /P: chỉ hiện thanh tiến trình; /R: cài xong mở lại ứng dụng.
+/// /P shows only a progress bar, /R reopens the app when done.
 #[cfg(windows)]
 fn install(path: &Path) -> Result<()> {
     std::process::Command::new(path)
@@ -150,7 +158,7 @@ fn install(path: &Path) -> Result<()> {
 #[cfg(unix)]
 fn install(path: &Path) -> Result<()> {
     use std::os::unix::fs::PermissionsExt;
-    // apt đọc file bằng tài khoản _apt nên thư mục và file phải đọc được.
+    // apt reads the file as the user _apt, so the folder and the file must be readable for everyone.
     let open = |p: &Path, mode| std::fs::set_permissions(p, std::fs::Permissions::from_mode(mode));
     open(path.parent().unwrap(), 0o755)?;
     open(path, 0o644)?;
@@ -166,7 +174,7 @@ fn install(path: &Path) -> Result<()> {
         })?;
     match out.status.code() {
         Some(0) => Ok(()),
-        // 126: bấm Huỷ ở hộp thoại mật khẩu; 127: không xác thực được.
+        // 126: the password dialog was cancelled, 127: the password was not accepted.
         Some(126 | 127) => bail!(tr("Update cancelled", "Đã huỷ cập nhật")),
         _ => {
             let text = String::from_utf8_lossy(&out.stderr);
@@ -186,13 +194,13 @@ mod tests {
 
     fn release(tag: &str, url: &str) -> serde_json::Value {
         json!({ "tag_name": tag, "html_url": "x", "assets": [{
-            "name": format!("Random.Wallpaper_9{}", suffix()), "size": 5, "browser_download_url": url,
+            "name": format!("App_9{}", suffix()), "size": 5, "browser_download_url": url,
             "digest": format!("sha256:{}", "a".repeat(64)) }] })
     }
 
     #[test]
     fn picks_only_newer_trusted_packages() {
-        let url = format!("{DOWNLOAD_PREFIX}v0.10.0/a.deb");
+        let url = format!("{}v0.10.0/a.deb", download_prefix());
         assert_eq!(
             pick(&release("v0.10.0", &url), "0.9.9").unwrap().version,
             "0.10.0"

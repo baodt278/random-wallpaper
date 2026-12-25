@@ -1,4 +1,4 @@
-//! Hỏi từng trang xem có ảnh nào. Mọi trang ở đây đều dùng được mà không cần khoá API.
+//! Asks each site which pictures it has. Every site here works without an API key.
 
 use super::{body, fits_screen, hash, plain, readable, Entry, Item, MAX_SIZE};
 use crate::{lang::tr, library::supported};
@@ -10,7 +10,7 @@ use url::Url;
 
 pub enum Found {
     Links(Vec<Item>),
-    /// Địa chỉ người dùng thêm trả thẳng ra một ảnh.
+    /// The address somebody added opens a picture directly.
     Picture(Vec<u8>),
 }
 
@@ -29,7 +29,7 @@ pub fn find(agent: &ureq::Agent, entry: &Entry) -> Result<Found> {
             &[("format", "js"), ("idx", "0"), ("n", "8"), ("mkt", "en-US")],
         )?),
         "spotlight" => {
-            // Mỗi lần hỏi chỉ được 4 ảnh.
+            // One request gives only 4 pictures.
             let mut all = vec![];
             for _ in 0..2 {
                 all.extend(spotlight(&get(
@@ -45,7 +45,7 @@ pub fn find(agent: &ureq::Agent, entry: &Entry) -> Result<Found> {
             }
             all
         }
-        // categories=100: chỉ ảnh chung, không anime, không ảnh người. purity=100: chỉ ảnh an toàn.
+        // categories=100: general pictures only, no anime, no people. purity=100: safe pictures only.
         "wallhaven" => wallhaven(&get(
             "https://wallhaven.cc/api/v1/search",
             &[
@@ -78,7 +78,7 @@ pub fn find(agent: &ureq::Agent, entry: &Entry) -> Result<Found> {
             )?)
         }
         "unsplash" => {
-            // Trang ít ảnh đủ lớn nhất trong 10 trang này vẫn còn hơn 30 ảnh.
+            // Of these 10 pages, even the one with the fewest pictures that are large enough has more than 30.
             let page = fastrand::u32(1..=10).to_string();
             unsplash(&get(
                 "https://picsum.photos/v2/list",
@@ -86,8 +86,15 @@ pub fn find(agent: &ureq::Agent, entry: &Entry) -> Result<Found> {
             )?)
         }
         "nasa" => {
-            // Trang này bắt buộc có từ khoá.
-            let usual = ["nebula", "galaxy", "earth from space", "aurora", "mars", "saturn"];
+            // This site insists on a search word.
+            let usual = [
+                "nebula",
+                "galaxy",
+                "earth from space",
+                "aurora",
+                "mars",
+                "saturn",
+            ];
             let (topic, pages) = match topic {
                 "" => (usual[fastrand::usize(..usual.len())], 3),
                 t => (t, 1),
@@ -106,7 +113,7 @@ pub fn find(agent: &ureq::Agent, entry: &Entry) -> Result<Found> {
         _ => return custom(agent, &entry.url),
     };
     let mut items = none_is_error(items)?;
-    // Bing xếp theo ngày, các trang khác thì xáo để mỗi lần được ảnh khác.
+    // Bing goes by date. The others are shuffled so that every time brings different pictures.
     if entry.id != "bing" {
         fastrand::shuffle(&mut items);
     }
@@ -123,17 +130,29 @@ fn none_is_error(items: Vec<Item>) -> Result<Vec<Item>> {
     Ok(items)
 }
 
-/// Tên file dễ đọc từ một tiêu đề bất kỳ: chỉ giữ chữ, số, `-`, `_` và khoảng trắng.
+/// A readable file name from any title: only letters, digits, `-`, `_` and spaces stay.
 fn title(text: &str) -> String {
     let clean: String = text
         .chars()
-        .map(|c| if c.is_alphanumeric() || c == '-' || c == '_' { c } else { ' ' })
+        .map(|c| {
+            if c.is_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                ' '
+            }
+        })
         .collect();
     let words: Vec<&str> = clean.split_whitespace().collect();
-    words.join(" ").chars().take(60).collect::<String>().trim().into()
+    words
+        .join(" ")
+        .chars()
+        .take(60)
+        .collect::<String>()
+        .trim()
+        .into()
 }
 
-/// Bỏ phần `?…` và chỉ nhận địa chỉ https thuộc đúng máy chủ.
+/// Drops the `?…` part and accepts only https addresses on exactly these hosts.
 fn on_host(url: &str, hosts: &[&str]) -> Option<String> {
     let mut url = Url::parse(url).ok()?;
     url.set_query(None);
@@ -144,7 +163,7 @@ fn array(value: &Value) -> impl DoubleEndedIterator<Item = &Value> {
     value.as_array().into_iter().flatten()
 }
 
-/// Ảnh cũ trước, mới sau, để thứ tự tải cũng là thứ tự thời gian.
+/// Old pictures first, new ones last, so that the order of downloads is also the order in time.
 fn bing(reply: &Value) -> Vec<Item> {
     array(&reply["images"])
         .rev()
@@ -167,7 +186,7 @@ fn bing(reply: &Value) -> Vec<Item> {
 fn spotlight(reply: &Value) -> Vec<Item> {
     array(&reply["batchrsp"]["items"])
         .filter_map(|i| {
-            // Mỗi mục lại là một chuỗi JSON.
+            // Every item is a JSON string of its own.
             let ad: Value = serde_json::from_str(i["item"].as_str()?).ok()?;
             let ad = &ad["ad"];
             let url = on_host(
@@ -222,7 +241,7 @@ fn wikimedia(reply: &Value) -> Vec<Item> {
         .collect()
 }
 
-/// Picsum là kho ảnh lấy từ Unsplash, tự cắt ảnh theo cỡ yêu cầu.
+/// Picsum serves pictures from Unsplash and crops them to the size asked for.
 fn unsplash(reply: &Value) -> Vec<Item> {
     array(reply)
         .filter_map(|i| {
@@ -241,7 +260,7 @@ fn nasa(reply: &Value) -> Vec<Item> {
     array(&reply["collection"]["items"])
         .filter_map(|i| {
             let id = i["data"][0]["nasa_id"].as_str()?;
-            // Bản lớn nhất vừa màn hình; ảnh không ghi kích thước thì bỏ.
+            // The largest version that fits a screen. Pictures without a size are skipped.
             let link = array(&i["links"])
                 .filter(|l| {
                     let side = |k: &str| l[k].as_u64().unwrap_or(0);
@@ -249,7 +268,7 @@ fn nasa(reply: &Value) -> Vec<Item> {
                 })
                 .filter(|l| l["href"].as_str().is_some_and(|h| h.ends_with(".jpg")))
                 .max_by_key(|l| l["width"].as_u64())?;
-            // Tên ảnh có dấu cách thì địa chỉ cũng có, Url mã hoá lại giúp.
+            // A picture with spaces in its name has them in its address too, Url encodes them.
             let url = on_host(link["href"].as_str()?, &["images-assets.nasa.gov"])?;
             let name = title(i["data"][0]["title"].as_str().unwrap_or_default());
             Some(Item {
@@ -260,9 +279,9 @@ fn nasa(reply: &Value) -> Vec<Item> {
         .collect()
 }
 
-// ---- Nguồn người dùng tự thêm ----
+// ---- Sources people add themselves ----
 
-/// RSS, JSON, trang web, hoặc địa chỉ trả thẳng ra ảnh.
+/// RSS, JSON, a web page, or an address that opens a picture directly.
 fn custom(agent: &ureq::Agent, address: &str) -> Result<Found> {
     if !address.starts_with("https://") && !address.starts_with("http://") {
         bail!(tr(
@@ -281,7 +300,7 @@ fn custom(agent: &ureq::Agent, address: &str) -> Result<Found> {
     Ok(Found::Links(items))
 }
 
-/// Nhặt mọi địa chỉ ảnh trong một văn bản, bất kể là RSS, JSON hay HTML.
+/// Collects every picture address in a text, be it RSS, JSON or HTML.
 fn links(text: &str) -> Vec<Item> {
     let text = text
         .replace("\\/", "/")
@@ -298,12 +317,14 @@ fn links(text: &str) -> Vec<Item> {
             if !matches!(url.scheme(), "http" | "https") || !seen.insert(url.to_string()) {
                 return None;
             }
-            let path = percent_decode_str(url.path()).decode_utf8_lossy().into_owned();
+            let path = percent_decode_str(url.path())
+                .decode_utf8_lossy()
+                .into_owned();
             let file = path.rsplit('/').next().unwrap_or_default();
-            // Vài trang như images.unsplash.com ghi định dạng ở phần sau dấu hỏi.
-            let by_query = url
-                .query_pairs()
-                .any(|(k, v)| (k == "fm" || k == "format") && matches!(&*v, "jpg" | "jpeg" | "png"));
+            // Some sites such as images.unsplash.com give the format after the question mark.
+            let by_query = url.query_pairs().any(|(k, v)| {
+                (k == "fm" || k == "format") && matches!(&*v, "jpg" | "jpeg" | "png")
+            });
             let (stem, extension) = match file.rsplit_once('.') {
                 Some((stem, e)) if supported(Path::new(file)) => (stem, e.to_ascii_lowercase()),
                 _ if by_query => (file, "jpg".into()),
@@ -336,8 +357,14 @@ mod tests {
         ]});
         let items = bing(&reply);
         let names: Vec<_> = items.iter().map(|i| i.name.as_str()).collect();
-        assert_eq!(names, ["2026-12-20 Hamnoy.jpg", "2026-12-24 SantaStockings.jpg"]);
-        assert_eq!(items[0].url, "https://www.bing.com/th?id=OHR.Hamnoy_EN-US317_UHD.jpg");
+        assert_eq!(
+            names,
+            ["2026-12-20 Hamnoy.jpg", "2026-12-24 SantaStockings.jpg"]
+        );
+        assert_eq!(
+            items[0].url,
+            "https://www.bing.com/th?id=OHR.Hamnoy_EN-US317_UHD.jpg"
+        );
         assert!(bing(&json!({})).is_empty());
     }
 
@@ -353,7 +380,10 @@ mod tests {
             image("https://w.wallhaven.cc/full/4l/..%2F..%2Fa.jpg", "sfw", 1000),
             image("https://w.wallhaven.cc/full/4l/a.exe", "sfw", 1000),
         ]});
-        let expected = Item { name: "wallhaven-4lwpxy.jpg".into(), url: good.into() };
+        let expected = Item {
+            name: "wallhaven-4lwpxy.jpg".into(),
+            url: good.into(),
+        };
         assert_eq!(wallhaven(&reply), [expected]);
     }
 
@@ -366,15 +396,26 @@ mod tests {
         ]}});
         let items = spotlight(&reply);
         assert_eq!(items.len(), 1);
-        assert!(items[0].name.starts_with("Who you laughing "), "{}", items[0].name);
+        assert!(
+            items[0].name.starts_with("Who you laughing "),
+            "{}",
+            items[0].name
+        );
 
         let page = |id: u32, w: u32, h: u32| json!({ "pageid": id, "title": "File:Núi & biển.jpg", "imageinfo": [{ "width": w, "height": h, "thumburl": "https://thumb.wikimedia.org/a.jpg?utm_source=x" }] });
-        let reply = json!({ "query": { "pages": { "1": page(1, 6000, 4000), "2": page(2, 4000, 6000) } } });
-        let expected = Item { name: "Núi biển 1.jpg".into(), url: "https://thumb.wikimedia.org/a.jpg".into() };
+        let reply =
+            json!({ "query": { "pages": { "1": page(1, 6000, 4000), "2": page(2, 4000, 6000) } } });
+        let expected = Item {
+            name: "Núi biển 1.jpg".into(),
+            url: "https://thumb.wikimedia.org/a.jpg".into(),
+        };
         assert_eq!(wikimedia(&reply), [expected]);
 
         let reply = json!([{ "id": "61", "author": "Alex", "width": 3264, "height": 2448 }, { "id": "../x", "width": 4000, "height": 2500 }]);
-        assert_eq!(unsplash(&reply)[0].url, "https://picsum.photos/id/61/3840/2160.jpg");
+        assert_eq!(
+            unsplash(&reply)[0].url,
+            "https://picsum.photos/id/61/3840/2160.jpg"
+        );
         assert_eq!(unsplash(&reply).len(), 1);
 
         let link = |name: &str, w: u32, h: u32| json!({ "href": format!("https://images-assets.nasa.gov/image/{name}"), "width": w, "height": h });
@@ -385,7 +426,10 @@ mod tests {
         ]}});
         let items = nasa(&reply);
         assert_eq!(items.len(), 1);
-        assert_eq!(items[0].url, "https://images-assets.nasa.gov/image/P%201/a~orig.jpg");
+        assert_eq!(
+            items[0].url,
+            "https://images-assets.nasa.gov/image/P%201/a~orig.jpg"
+        );
     }
 
     #[test]
@@ -397,12 +441,15 @@ mod tests {
             ![](http://c.example/..%2F..%2Fetc.jpg) ftp://d.example/no.jpg httpfoo.jpg"#;
         let items = links(text);
         let urls: Vec<_> = items.iter().map(|i| i.url.as_str()).collect();
-        assert_eq!(urls, [
-            "https://a.example/x/Big%20Sky.JPG?w=1&h=2",
-            "https://b.example/p.png",
-            "https://images.unsplash.com/photo-1?fm=jpg&w=3000",
-            "http://c.example/..%2F..%2Fetc.jpg",
-        ]);
+        assert_eq!(
+            urls,
+            [
+                "https://a.example/x/Big%20Sky.JPG?w=1&h=2",
+                "https://b.example/p.png",
+                "https://images.unsplash.com/photo-1?fm=jpg&w=3000",
+                "http://c.example/..%2F..%2Fetc.jpg",
+            ]
+        );
         assert!(items[0].name.starts_with("Big Sky ") && items[0].name.ends_with(".jpg"));
         assert!(items.iter().all(|i| !i.name.contains(['/', '\\', ':'])));
     }

@@ -1,6 +1,6 @@
 /*
- * Mỗi kiểu giao diện = một bộ biến + vài khác biệt về hình khối.
- * Biến đuôi -c là màu gốc; --bg, --panel, --bar là màu đã trộn độ trong suốt.
+ * A look is a set of variables plus a few differences in shape.
+ * Names ending in -c are the plain colours; --bg, --panel and --bar are the same colours with opacity mixed in.
  */
 [data-look] {
   --bg: color-mix(in srgb, var(--bg-c) var(--alpha), transparent);
@@ -10,27 +10,27 @@
 [data-mode="light"] { --danger: #c62828; --ok: #1a8f3c; --shadow: 0 10px 34px rgb(15 23 42 / 0.28); color-scheme: light; }
 [data-mode="dark"] { --danger: #ff6b68; --ok: #4cc46f; --shadow: 0 10px 34px rgb(0 0 0 / 0.5); color-scheme: dark; }
 
-/* ---- Classic: MobaXterm ---- */
+/* ---- Classic: like MobaXterm ---- */
 [data-look="classic"] { --r: 4px; --R: 6px; --tab-r: 7px 7px 0 0; --font: "Ubuntu Sans", Ubuntu, "Segoe UI Variable Text", "Segoe UI", "Noto Sans", sans-serif; }
 [data-look="classic"][data-mode="light"] { --bg-c: #f3f4f6; --panel-c: #ffffff; --bar-1: #fdfdfe; --bar-2: #e6e9ee; --line: #c9ced6; --text: #1d2430; --muted: #667085; --hover: #e3edfb; --select: #cde2fc; --accent: #1f6feb; }
 [data-look="classic"][data-mode="dark"] { --bg-c: #1b1f27; --panel-c: #232833; --bar-1: #2e3441; --bar-2: #262b36; --line: #3a4150; --text: #e3e7ee; --muted: #98a2b3; --hover: #303848; --select: #2c4a75; --accent: #4c8dff; }
 
-/* ---- Modern: các khối bo tròn nổi trên nền ---- */
+/* ---- Modern: rounded blocks floating on the page ---- */
 [data-look="modern"] { --r: 8px; --R: 12px; --tab-r: 9px; --font: "Ubuntu Sans", Ubuntu, "Segoe UI Variable Text", "Segoe UI", "Noto Sans", sans-serif; }
 [data-look="modern"][data-mode="light"] { --bg-c: #eceef6; --panel-c: #ffffff; --bar-1: #eceef6; --bar-2: #eceef6; --line: #dcdfec; --text: #1b1d2e; --muted: #6b7090; --hover: #eef0ff; --select: #dfe3ff; --accent: #5b5bf0; }
 [data-look="modern"][data-mode="dark"] { --bg-c: #141624; --panel-c: #1e2133; --bar-1: #141624; --bar-2: #141624; --line: #2f334b; --text: #e7e9f7; --muted: #959ab8; --hover: #282c43; --select: #363a68; --accent: #8583ff; }
 
-/* ---- Flat: màu đặc, vuông vắn, không viền ---- */
+/* ---- Flat: solid colours, square, no borders ---- */
 [data-look="flat"] { --r: 0px; --R: 0px; --tab-r: 0; --font: "Ubuntu Sans", Ubuntu, "Segoe UI Variable Text", "Segoe UI", "Noto Sans", sans-serif; }
 [data-look="flat"][data-mode="light"] { --bg-c: #e9ecef; --panel-c: #f8f9fa; --bar-1: #0b7285; --bar-2: #0b7285; --line: #dde1e5; --text: #212529; --muted: #5c6670; --hover: #dfe7ea; --select: #b9e2e8; --accent: #0b7285; }
 [data-look="flat"][data-mode="dark"] { --bg-c: #202326; --panel-c: #2a2e32; --bar-1: #095c6b; --bar-2: #095c6b; --line: #363b40; --text: #eceff1; --muted: #a0a9b0; --hover: #363c41; --select: #0f5563; --accent: #22b8cf; }
 
-/* ---- Claude: tông giấy ấm, ít màu ---- */
+/* ---- Claude: warm paper, few colours ---- */
 [data-look="claude"] { --r: 8px; --R: 12px; --tab-r: 8px; --font: "Ubuntu Sans", Ubuntu, "Segoe UI Variable Text", "Segoe UI", "Noto Sans", sans-serif; }
 [data-look="claude"][data-mode="light"] { --bg-c: #f5f4ee; --panel-c: #faf9f5; --bar-1: #f5f4ee; --bar-2: #f5f4ee; --line: #e3e0d5; --text: #1f1e1d; --muted: #75726a; --hover: #ecebe2; --select: #e5e2d6; --accent: #c15f3c; }
 [data-look="claude"][data-mode="dark"] { --bg-c: #1f1e1d; --panel-c: #262624; --bar-1: #1f1e1d; --bar-2: #1f1e1d; --line: #3a3936; --text: #f0eee6; --muted: #a3a097; --hover: #30302d; --select: #3d3c38; --accent: #d97757; }
 
-/* ---- Glass: kính lỏng kiểu Apple, ảnh nền đang dùng hắt màu qua các khối ---- */
+/* ---- Glass: liquid glass as Apple does it, the picture in use shines through the blocks ---- */
 [data-look="glass"] { --r: 12px; --R: 22px; --tab-r: 15px; --font: "Ubuntu Sans", Ubuntu, "Segoe UI Variable Text", "Segoe UI", "Noto Sans", sans-serif; --tint: calc(var(--alpha) * 0.62); }
 [data-look="glass"][data-mode="light"] { --tint: calc(var(--alpha) * 0.85); --bg-c: #eef3fa; --panel-c: #ffffff; --bar-1: #ffffff; --bar-2: #ffffff; --line: rgb(60 80 110 / 0.2); --text: #10192a; --muted: #34404f; --hover: rgb(255 255 255 / 0.5); --select: rgb(255 255 255 / 0.72); --accent: #0071e3; --edge: rgb(255 255 255 / 0.9); --edge-2: rgb(255 255 255 / 0.35); }
 [data-look="glass"][data-mode="dark"] { --bg-c: #10141d; --panel-c: #141a26; --bar-1: #141a26; --bar-2: #141a26; --line: rgb(255 255 255 / 0.16); --text: #f5f8ff; --muted: #c0cadb; --hover: rgb(255 255 255 / 0.12); --select: rgb(255 255 255 / 0.2); --accent: #2f95ff; --edge: rgb(255 255 255 / 0.5); --edge-2: rgb(255 255 255 / 0.12); }
@@ -45,14 +45,14 @@
 [data-look="ubuntu"][data-mode="light"] { --bg-c: #fafafa; --panel-c: #ffffff; --bar-1: #ebebeb; --bar-2: #ebebeb; --line: #d5d5d5; --text: #3d3d3d; --muted: #6b6b6b; --hover: #f0f0f0; --select: #f9ddd2; --accent: #d9480f; }
 [data-look="ubuntu"][data-mode="dark"] { --bg-c: #2c2c2c; --panel-c: #1e1e1e; --bar-1: #303030; --bar-2: #303030; --line: #454545; --text: #f7f7f7; --muted: #aaaaaa; --hover: #383838; --select: #5a3223; --accent: #e95420; }
 
-/* ==== Hình khối riêng của từng kiểu ==== */
+/* ==== The shapes of each look ==== */
 
-/* Mọi kiểu trừ Classic và Flat: thanh công cụ gọn một hàng, tab dạng viên */
+/* All but Classic and Flat: a slim toolbar in one row, tabs like pills */
 :root:is([data-look="modern"], [data-look="claude"], [data-look="glass"], [data-look="windows"], [data-look="ubuntu"]) {
   .toolbar { align-items: center; border-bottom: 0; padding: 6px 10px 2px; }
   .big { flex-direction: row; gap: 7px; min-width: 0; padding: 6px 10px; font-size: 13px; }
   .big:hover { border-color: transparent; }
-  /* !important: cỡ biểu tượng vốn đặt bằng thuộc tính style. */
+  /* !important: the size of an icon comes from its style attribute. */
   .big .icon, .big svg { width: 19px !important; height: 19px !important; }
   .sep { align-self: stretch; margin: 7px 4px; }
   .win { border-color: transparent; background: none; }
@@ -78,7 +78,7 @@
 :root[data-look="modern"] .tab.on { color: var(--accent); }
 :root[data-look="modern"] button.primary { box-shadow: 0 3px 10px color-mix(in srgb, var(--accent) 35%, transparent); }
 
-/* Glass: nền là ảnh đang dùng, mỗi khối là một tấm kính nổi */
+/* Glass: the page is the picture in use, every block is a floating pane */
 .backdrop { display: none; }
 :root[data-look="glass"] {
   body { position: relative; isolation: isolate; background: none; }
@@ -88,7 +88,7 @@
     background: var(--glass);
     backdrop-filter: blur(26px) saturate(1.7);
     border: 1px solid var(--edge-2);
-    /* Mép trên bắt sáng, mép dưới hắt nhẹ: mô phỏng ánh sáng bẻ cong ở rìa kính. */
+    /* The upper edge catches the light, the lower one reflects a little, like light bending at the rim of glass. */
     box-shadow: inset 0 1.5px 1px -0.5px var(--edge), inset 0 -1px 1px -0.5px var(--edge-2), inset 0 0 14px var(--edge-2), 0 8px 26px rgb(0 10 40 / 0.2);
   }
   .toolbar { margin: 10px 10px 0; padding: 5px 8px; border-radius: 26px; }
@@ -110,7 +110,7 @@
   button.primary { border-color: transparent; box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.55); }
   .notice { background: var(--select); }
   .screen { border-color: var(--edge-2); box-shadow: 0 6px 20px rgb(0 10 40 / 0.25); }
-  /* Hộp thoại dày hơn để chữ luôn dễ đọc. */
+  /* Dialogs are thicker so that text stays easy to read. */
   dialog, .menu { --glass: color-mix(in srgb, var(--panel-c) 84%, transparent); }
   dialog header { background: none; }
 }
@@ -131,7 +131,7 @@
   .node { position: relative; padding-left: 12px; }
   .node.selected::before { content: ""; position: absolute; left: 2px; top: 25%; width: 3px; height: 50%; border-radius: 2px; background: var(--accent); }
 }
-/* Màu nhấn của Windows 11 ở nền tối là xanh sáng, chữ trên đó phải là màu đen. */
+/* On dark, the accent of Windows 11 is a bright blue that needs black text. */
 :root[data-look="windows"][data-mode="dark"] button.primary { color: #000; }
 
 :root[data-look="ubuntu"] {
@@ -167,7 +167,7 @@
 }
 
 :root[data-look="claude"] {
-  /* Biểu tượng nhiều màu lạc tông với kiểu này, nên đưa về một sắc. */
+  /* Colourful icons do not fit this look, so they turn grey. */
   .big .icon, .tab .icon, .node .icon, .pane h2 .icon { filter: grayscale(1); opacity: 0.85; }
   .work { border-top: 1px solid var(--line); }
   .splitter { width: 4px; border-inline: 0; border-right: 1px solid var(--line); background: var(--panel); }
@@ -175,7 +175,7 @@
   .pane h2 { font-family: "Noto Serif", Georgia, serif; font-weight: 500; }
 }
 
-/* ==== Hộp thoại chọn giao diện ==== */
+/* ==== Choosing a look ==== */
 .looks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .look { display: flex; flex-direction: column; gap: 3px; padding: 5px; text-align: center; }
 .look.on, .segments .on { border-color: var(--accent) !important; box-shadow: inset 0 0 0 1px var(--accent); }
@@ -187,9 +187,9 @@
 .sw-shots i:nth-child(2n) { background: var(--muted); opacity: 0.45; }
 .segments { display: flex; gap: 6px; }
 dialog:has(.looks) { width: 500px; }
-/* Ô nhập chỉ rộng vừa nội dung, không kéo hết khung. */
+/* The number box is as wide as its content. */
 dialog:has(.looks) .row-controls > input[type="number"] { flex: none; width: 90px; }
 dialog:has(.looks) .row-controls > select { flex: none; width: 250px; }
 dialog:has(.looks) .modal-body { gap: 8px; max-height: calc(100vh - 130px); }
-/* Che nền ít hơn để thấy ngay kiểu đang chọn. */
+/* A lighter shade behind the dialog, so that the chosen look can be seen at once. */
 dialog:has(.looks)::backdrop { background: rgb(10 15 25 / 0.12); }

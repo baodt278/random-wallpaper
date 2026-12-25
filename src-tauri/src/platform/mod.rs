@@ -1,5 +1,5 @@
-//! Phần phụ thuộc hệ điều hành. Mỗi file có cùng bộ hàm:
-//! đặt ảnh nền, đặt ảnh khoá, chạy lúc đăng nhập, hẹn giờ tải ảnh.
+//! What depends on the operating system. Each file offers the same functions:
+//! set the wallpaper, set the lock screen picture, start at login, download on a timer.
 
 use serde::Serialize;
 
@@ -12,15 +12,15 @@ mod windows;
 #[cfg(windows)]
 pub use self::windows::*;
 
-/// Ảnh khoá riêng đã sẵn sàng chưa.
+/// Whether a separate lock screen picture is ready.
 #[derive(Serialize, Debug, PartialEq, Clone, Copy)]
 #[serde(rename_all = "camelCase")]
-// Windows luôn sẵn sàng, chỉ Ubuntu mới đi qua hai trạng thái đầu.
+// Windows is always ready, only Ubuntu goes through the first two states.
 #[cfg_attr(windows, allow(dead_code))]
 pub enum LockSupport {
-    /// Cần cài tiện ích GNOME.
+    /// The GNOME extension has to be installed.
     Missing,
-    /// Đã cài, có hiệu lực từ lần đăng nhập sau.
+    /// Installed, works from the next login on.
     Relogin,
     Ready,
 }

@@ -1,15 +1,15 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { height: 100%; margin: 0; }
-/* Có ảnh nền (dù vô hình) thì nền của body không lan ra cả cửa sổ, nên góc bo mới thật sự trong suốt. */
+/* A background image, even an invisible one, keeps the body's background from filling the window, so round corners are really see-through. */
 html { background-image: linear-gradient(transparent, transparent); overflow: hidden; }
-/* Vùng có thanh cuộn được WebKit vẽ trên lớp riêng, chữ ở đó khử răng cưa kiểu khác nên trông đậm hẳn lên.
-   Ép cả ứng dụng về một kiểu để chữ không đổi nét khi danh sách dài ra. */
+/* WebKit draws scrolling areas on their own layer with another kind of smoothing, which makes the text look bolder.
+   One kind for the whole app keeps the text the same when a list grows. */
 html { -webkit-font-smoothing: antialiased; }
-/* Trong suốt: mỗi vùng tự vẽ nền đúng một lần, không vùng nào nằm trên nền của body. */
+/* See-through: each block paints its own background once, none lies on the body's. */
 [data-translucent] body { background: none; }
 .floating { border: 1px solid var(--line); border-radius: 10px; }
-/* Windows 11 tự bo góc và đổ bóng cho cửa sổ. */
+/* Windows 11 rounds the corners and draws the shadow itself. */
 [data-os="windows"] .floating { border: 0; border-radius: 0; }
 body {
   display: flex;
@@ -53,19 +53,19 @@ input { accent-color: var(--accent); }
 .pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .grow { flex: 1; }
 
-/* Thanh công cụ */
+/* Toolbar */
 .toolbar { display: flex; gap: 2px; padding: 4px 8px; background: var(--bar); border-bottom: 1px solid var(--line); }
 .big { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 66px; padding: 4px 8px; border-color: transparent; background: none; font-size: 12px; }
 .big:hover { border-color: var(--line); }
 .sep { width: 1px; margin: 5px 5px; background: var(--line); }
 
-/* Nút cửa sổ tự vẽ */
+/* Our own window buttons */
 .wins { display: flex; align-items: center; gap: 6px; padding-left: 10px; }
 .win { width: 30px; height: 30px; padding: 0; display: grid; place-items: center; border-radius: 50%; }
 .win.close:hover { background: var(--danger); border-color: var(--danger); color: #fff; }
 .tail { flex: 1; align-self: stretch; }
 
-/* Tìm ảnh và tab */
+/* Search box and tabs */
 .bar-row { background: var(--bg); display: flex; align-items: flex-end; gap: 8px; padding: 5px 8px 0; border-bottom: 1px solid var(--line); }
 .bar-row > input { width: 250px; margin-bottom: 5px; flex: none; }
 .tabs { display: flex; flex: 0 1 auto; min-width: 0; }
@@ -77,7 +77,7 @@ input { accent-color: var(--accent); }
 }
 .tab.on { background: var(--panel); color: var(--text); font-weight: 600; box-shadow: inset 0 3px var(--accent); }
 
-/* Khung làm việc */
+/* Work area */
 .work { display: flex; flex: 1; min-height: 0; }
 aside { display: flex; flex-direction: column; flex: none; min-width: 0; background: var(--panel); }
 .splitter { width: 5px; flex: none; cursor: col-resize; background: var(--bg); border-inline: 1px solid var(--line); }
@@ -86,7 +86,7 @@ aside { display: flex; flex-direction: column; flex: none; min-width: 0; backgro
 main { flex: 1; min-height: 0; position: relative; background: var(--panel); }
 .page { position: absolute; inset: 0; overflow: auto; }
 
-/* Danh sách thư mục */
+/* Folder list */
 .pane-tools { display: flex; align-items: center; gap: 2px; padding: 4px 5px; background: var(--bar); border-bottom: 1px solid var(--line); }
 .pane-tools b { flex: 1; padding-left: 4px; }
 .tree { flex: 1; overflow: auto; padding: 4px; }
@@ -98,7 +98,7 @@ main { flex: 1; min-height: 0; position: relative; background: var(--panel); }
 .node.missing { color: var(--muted); }
 .empty { color: var(--muted); text-align: center; padding: 48px 14px; }
 
-/* Đang dùng */
+/* In use */
 .home { padding: 18px 22px; }
 .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; max-width: 1100px; margin: 0 auto; }
 .pane h2 { display: flex; align-items: center; gap: 7px; margin: 0 0 8px; font-size: 14px; }
@@ -129,7 +129,7 @@ main { flex: 1; min-height: 0; position: relative; background: var(--panel); }
 .notice > span:not(.icon) { flex: 1; }
 .notice.bad { border-color: var(--danger); }
 
-/* Thư viện ảnh */
+/* Pictures */
 .shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; padding: 12px; }
 .shot { display: block; min-width: 0; padding: 5px; text-align: left; content-visibility: auto; contain-intrinsic-size: auto 150px; }
 .shot .frame { position: relative; aspect-ratio: 16 / 10; overflow: hidden; border-radius: calc(var(--R) - 2px); background: var(--bg); }
@@ -142,15 +142,15 @@ main { flex: 1; min-height: 0; position: relative; background: var(--panel); }
 dialog .screen { background: var(--bg-c); }
 dialog .screen img { object-fit: contain; }
 
-/* Có bản mới */
+/* A new version */
 .update-bar { display: flex; align-items: center; gap: 8px; padding: 5px 10px; background: var(--select); border-bottom: 1px solid var(--line); }
 .update-bar button { padding: 3px 11px; }
 
-/* Dòng tình trạng */
+/* Status line */
 .stats { flex: none; height: 26px; display: flex; align-items: center; gap: 18px; padding: 0 10px; overflow: hidden; white-space: nowrap; font-size: 12px; color: var(--muted); background: var(--panel); border-top: 1px solid var(--line); }
 .stats b { color: var(--text); font-weight: 500; }
 
-/* Hộp thoại, menu, thông báo: luôn đặc để dễ đọc, kể cả khi cửa sổ trong suốt */
+/* Dialogs, menus and messages are always solid, so they stay easy to read even in a see-through window */
 dialog, .menu { --panel: var(--panel-c); --bg: var(--bg-c); }
 dialog { width: 430px; max-width: 94vw; padding: 0; border: 1px solid var(--line); border-radius: var(--R); background: var(--panel); color: var(--text); box-shadow: var(--shadow); }
 dialog.wide { width: 640px; }
@@ -158,7 +158,7 @@ dialog::backdrop { background: rgb(10 15 25 / 0.42); }
 dialog header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 8px 8px 14px; font-weight: 600; background: var(--bar); border-bottom: 1px solid var(--line); }
 dialog footer { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line); }
 .modal-body { display: flex; flex-direction: column; gap: 10px; padding: 14px; max-height: 70vh; overflow: auto; }
-/* Hộp dài thì cuộn, không ép dẹp các dòng bên trong. */
+/* A long dialog scrolls instead of squeezing its rows. */
 .modal-body > * { flex-shrink: 0; }
 .modal-body p { margin: 0; }
 .modal-body h3 { margin: 6px 0 0; padding-bottom: 4px; font-size: 13px; border-bottom: 1px solid var(--line); }

@@ -1,4 +1,4 @@
-//! Đổi ảnh: chọn ngẫu nhiên hoặc đặt đúng ảnh được chỉ định.
+//! Changing pictures: a random one, or exactly the one asked for.
 
 use crate::{
     config::{self, Config, PickFrom, State},
@@ -17,7 +17,7 @@ pub enum Target {
     Both,
 }
 
-/// Các nhóm ảnh để bốc. Mỗi lần bốc chọn nhóm trước rồi mới chọn ảnh.
+/// The groups to pick from. Each pick chooses a group first and then a picture in it.
 fn groups(config: &Config, state: &mut State) -> Vec<Vec<String>> {
     let skipped: HashSet<&String> = config.skipped.iter().collect();
     let images = |folders: Vec<String>| -> Vec<String> {
@@ -30,7 +30,7 @@ fn groups(config: &Config, state: &mut State) -> Vec<Vec<String>> {
     };
     let local = images(config.local_folders());
     let web = images(online::enabled_folders(&config.sources));
-    // Ảnh đã bị xoá thì quên đi, kẻo danh sách dài mãi.
+    // Forget pictures that were deleted, or the list grows forever.
     let known: HashSet<&String> = local.iter().chain(&web).collect();
     state.seen.retain(|s| known.contains(s));
     choose(local, web, config.settings.pick_from)
@@ -39,14 +39,14 @@ fn groups(config: &Config, state: &mut State) -> Vec<Vec<String>> {
 fn choose(local: Vec<String>, web: Vec<String>, from: PickFrom) -> Vec<Vec<String>> {
     match from {
         PickFrom::Mix => vec![local, web],
-        // Chưa có ảnh nào ở bên được chọn thì dùng tạm bên kia, còn hơn không đổi được ảnh.
+        // Nothing on the chosen side yet: use the other side for now, better than no change at all.
         PickFrom::Local if !local.is_empty() => vec![local],
         PickFrom::Web if !web.is_empty() => vec![web],
         _ => vec![local, web],
     }
 }
 
-/// Bốc ảnh cho tới khi được ảnh mở được, để file hỏng không làm màn hình đen.
+/// Picks until a picture really opens, so that a broken file never leaves the screen black.
 fn pick(groups: &mut Vec<Vec<String>>, state: &mut State) -> Result<String> {
     let current: Vec<String> = [&state.wallpaper, &state.lock]
         .into_iter()
@@ -84,7 +84,7 @@ fn apply(path: &str, target: Target, state: &mut State) -> Result<()> {
     Ok(())
 }
 
-/// Ghi trạng thái cả khi lỗi, để cửa sổ báo lại được chuyện xảy ra lúc mở máy.
+/// Saves the state after an error too, so that the window can later tell what happened at login.
 fn record(mut state: State, result: Result<()>) -> Result<State> {
     state.error = result.as_ref().err().map(|e| format!("{e:#}"));
     if result.is_ok() {
@@ -104,7 +104,7 @@ pub fn random(target: Target) -> Result<State> {
             return apply(&first, target, &mut state);
         }
         let second = pick(&mut pool, &mut state)?;
-        // Một ảnh lỗi thì ảnh kia vẫn được đổi.
+        // When one picture fails the other one still changes.
         let wallpaper = apply(&first, Target::Wallpaper, &mut state);
         let lock = apply(&second, Target::Lock, &mut state);
         wallpaper.and(lock)
@@ -114,14 +114,17 @@ pub fn random(target: Target) -> Result<State> {
 
 pub fn exact(path: &str, target: Target) -> Result<State> {
     if !library::supported(Path::new(path)) || image::image_dimensions(path).is_err() {
-        bail!(trf!("Not a usable picture: {path}", "Ảnh không dùng được: {path}"));
+        bail!(trf!(
+            "Not a usable picture: {path}",
+            "Ảnh không dùng được: {path}"
+        ));
     }
     let mut state = config::load_state()?;
     let result = apply(path, target, &mut state);
     record(state, result)
 }
 
-/// Chạy lúc đăng nhập, theo đúng những gì được bật trong cài đặt.
+/// Runs at login and does what the settings turn on.
 pub fn at_login() -> Result<()> {
     let settings = config::load()?.settings;
     let target = match (settings.change_wallpaper, settings.change_lock) {
@@ -157,7 +160,7 @@ mod tests {
                 .filter(|_| pick(&mut groups, &mut state).unwrap().contains("web"))
                 .count()
         };
-        // 3 ảnh mạng vẫn được khoảng một nửa số lần, không bị 60 ảnh trên máy lấn át.
+        // 3 web pictures still get about half of the picks, the 60 local ones do not crowd them out.
         let mixed = count_web(PickFrom::Mix);
         assert!((120..280).contains(&mixed), "{mixed}");
         assert_eq!(count_web(PickFrom::Local), 0);

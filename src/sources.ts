@@ -1,6 +1,7 @@
 import { addSource, download, removeSource, setSource, syncDaily } from "./actions";
 import type { Progress, Source } from "./api";
-import { formatTime, h, icon } from "./dom";
+import { formatTime } from "./core";
+import { h, icon } from "./dom";
 import { tr } from "./i18n";
 import { changed, sourceFolder, store } from "./store";
 import { attempt, check, field, modal } from "./ui";
@@ -9,7 +10,7 @@ interface Builtin {
   id: string;
   name: string;
   note: () => string;
-  /** Có thì cho gõ chủ đề. */
+  /** When set, the person can type a topic. */
   topic?: string;
 }
 
@@ -24,7 +25,7 @@ export const builtins: Builtin[] = [
 
 export const sourceName = (s: Source) => builtins.find((b) => b.id === s.id)?.name ?? s.name;
 
-/** Thanh phần trăm của một nguồn đang tải. */
+/** The progress bar of a source that is downloading. */
 function progressBar(id: string) {
   const fill = h("i");
   const text = h("small", { class: "muted" });
@@ -102,7 +103,7 @@ export function sourcesPage() {
     );
   }
 
-  /** Chỉ sửa đúng thanh của nguồn đó, không vẽ lại cả trang. */
+  /** Touches only the bar of that source instead of drawing the whole page again. */
   function progress(p: Progress) {
     if (!store.progress.has(p.id)) return;
     store.progress.set(p.id, p);

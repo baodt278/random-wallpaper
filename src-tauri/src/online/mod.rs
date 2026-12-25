@@ -1,5 +1,5 @@
-//! Ảnh miễn phí trên mạng: các nguồn có sẵn và nguồn người dùng tự thêm.
-//! Ảnh được tải sẵn về thư mục riêng của từng nguồn, việc đổi ảnh chỉ đọc từ đó nên không phải chờ mạng.
+//! Free pictures from the web: the built-in sources and the ones people add.
+//! Pictures are downloaded ahead of time into a folder for each source. Changing pictures only reads from there and never waits for the network.
 
 mod sources;
 
@@ -21,18 +21,18 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-/// Số ảnh giữ lại cho mỗi nguồn; nhiều hơn thì bỏ ảnh tải về lâu nhất.
+/// How many pictures each source keeps. Beyond that, the ones downloaded longest ago go.
 const KEEP: usize = 30;
-/// Số ảnh mới của mỗi nguồn trong một lần tải.
+/// New pictures of each source in one download.
 const BATCH: usize = 8;
-/// Nguồn tự thêm có thể lẫn nhiều ảnh nhỏ, nên chỉ thử chừng này link mỗi lần.
+/// A source somebody added can hold many small pictures, so only this many links are tried each time.
 const ATTEMPTS: usize = 24;
 const MAX_SIZE: u64 = 60 * 1024 * 1024;
-/// Mỗi ngày một lần. Để 20 giờ chứ không phải 24, vì bộ hẹn giờ gọi mỗi 3 giờ một lần:
-/// như vậy lần tải không bị trôi muộn dần qua từng ngày.
+/// Once a day. 20 hours, not 24, because the timer calls every 3 hours:
+/// this way the download does not drift later and later from day to day.
 const INTERVAL: u64 = 20 * 3600;
 
-/// Một nguồn trong config.json. Nguồn có sẵn chỉ cần `id`, nguồn tự thêm có `url`.
+/// A source in config.json. Built-in ones only need `id`, those people add have `url`.
 #[derive(Deserialize, Default, Clone, Debug)]
 #[serde(default)]
 pub struct Entry {
@@ -45,10 +45,10 @@ pub struct Entry {
 #[derive(Serialize, Deserialize, Default, Clone)]
 #[serde(default)]
 pub struct Fetch {
-    /// Lần tải thành công gần nhất, tính bằng giây từ 1970.
+    /// The last successful download, in seconds since 1970.
     at: u64,
     error: Option<String>,
-    /// Chủ đề của các ảnh đang có.
+    /// The topic of the pictures that are here now.
     topic: String,
 }
 
@@ -58,7 +58,7 @@ pub struct Status {
     sources: BTreeMap<String, Fetch>,
 }
 
-/// Tiến độ tải của một nguồn, gửi ra giao diện.
+/// How far the download of a source is, sent to the window.
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct Progress {
     id: String,
@@ -67,10 +67,10 @@ pub struct Progress {
     percent: u8,
 }
 
-/// Nơi nhận tiến độ. Lúc chạy ngầm không có ai xem thì dùng `&|_| ()`.
+/// Where progress goes. In the background nobody watches: use `&|_| ()`.
 pub type Report<'a> = &'a (dyn Fn(Progress) + Sync);
 
-/// Đếm ảnh đã xong cộng với phần đã nhận của ảnh đang tải. Chỉ báo khi con số tăng.
+/// Counts finished pictures plus the part of the current one that has arrived. Reports only when the number grows.
 struct Meter<'a> {
     id: &'a str,
     report: Report<'a>,
@@ -92,10 +92,10 @@ impl<'a> Meter<'a> {
         meter
     }
 
-    /// `part`: phần đã nhận của ảnh đang tải, từ 0 đến 1.
+    /// `part`: how much of the current picture has arrived, from 0 to 1.
     fn show(&mut self, part: f64) {
         let percent = ((self.done as f64 + part) * 100.0 / self.total as f64).min(100.0) as u8;
-        // Ảnh hỏng bị bỏ giữa chừng thì con số đứng yên, không tụt lại.
+        // When a broken picture is given up halfway the number stands still, it never falls back.
         if self.percent.is_some_and(|p| percent <= p) {
             return;
         }
@@ -115,14 +115,14 @@ impl<'a> Meter<'a> {
     }
 }
 
-/// Một ảnh sẽ tải: tên file và địa chỉ.
+/// A picture to download: its file name and address.
 #[derive(Debug, PartialEq, Clone)]
 struct Item {
     name: String,
     url: String,
 }
 
-/// Dữ liệu từ ngoài không được quyền chọn nơi ghi file.
+/// Data from outside must not choose where files are written.
 fn plain(s: &str) -> bool {
     !s.is_empty()
         && s.len() < 120
@@ -130,7 +130,7 @@ fn plain(s: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
-/// Nơi chứa thư mục của mọi nguồn.
+/// The folder that holds the folders of all sources.
 pub fn base() -> Result<PathBuf> {
     Ok(dirs::data_local_dir()
         .context("no data directory")?
@@ -144,7 +144,7 @@ fn folder(id: &str) -> Result<PathBuf> {
     Ok(base()?.join(id))
 }
 
-/// Thư mục của những nguồn đang bật.
+/// The folders of the sources that are on.
 pub fn enabled_folders(entries: &[Entry]) -> Vec<String> {
     entries
         .iter()
@@ -161,7 +161,7 @@ fn agent() -> ureq::Agent {
         .build()
 }
 
-/// Lỗi gốc in cả địa chỉ dài, người dùng chỉ cần biết trang nào và vì sao.
+/// The original error prints a long address. People only need to know which site, and why.
 fn readable(e: ureq::Error) -> anyhow::Error {
     let host = |url: &str| url.split('/').nth(2).unwrap_or(url).to_string();
     match e {
@@ -186,7 +186,7 @@ fn body(response: ureq::Response) -> Result<Vec<u8>> {
     read(response, &mut |_| ())
 }
 
-/// Nhận dữ liệu và báo phần đã nhận, từ 0 đến 1. Trang không cho biết độ dài thì không báo.
+/// Receives the data and reports how much has arrived, from 0 to 1. No report when the site does not tell the length.
 fn read(response: ureq::Response, part: &mut dyn FnMut(f64)) -> Result<Vec<u8>> {
     let length: Option<f64> = response
         .header("Content-Length")
@@ -210,7 +210,7 @@ fn read(response: ureq::Response, part: &mut dyn FnMut(f64)) -> Result<Vec<u8>> 
     }
 }
 
-/// Đủ lớn và nằm ngang, không thì phóng ra cả màn hình sẽ vỡ hoặc bị cắt gần hết.
+/// Large enough and landscape, or it would look blurry or lose most of itself when it fills the screen.
 fn fits_screen(width: u64, height: u64) -> bool {
     let ratio = width as f64 / height.max(1) as f64;
     width >= 1280 && (1.2..=2.6).contains(&ratio) && width * height <= 150_000_000
@@ -227,7 +227,7 @@ fn save(data: &[u8], path: &Path) -> Result<()> {
             "Ảnh quá nhỏ hoặc không nằm ngang"
         ));
     }
-    // File tạm có dấu chấm đầu tên nên không bị tính là ảnh khi đang tải dở.
+    // A temporary file starts with a dot, so it does not count as a picture while it is still arriving.
     let mut tmp = tempfile::NamedTempFile::new_in(path.parent().unwrap())?;
     tmp.write_all(data)?;
     tmp.persist(path)?;
@@ -240,7 +240,7 @@ fn hash(value: impl Hash) -> String {
     format!("{:08x}", h.finish() as u32)
 }
 
-/// Bỏ ảnh cũ nhất cho tới khi còn `keep` ảnh. Không đụng tới ảnh trong `protect`.
+/// Removes the oldest pictures until `keep` are left. Never touches the ones in `protect`.
 fn prune(dir: &Path, keep: usize, protect: &HashSet<PathBuf>) -> Result<()> {
     let mut files: Vec<(SystemTime, PathBuf)> = fs::read_dir(dir)?
         .flatten()
@@ -249,13 +249,17 @@ fn prune(dir: &Path, keep: usize, protect: &HashSet<PathBuf>) -> Result<()> {
         .collect();
     files.sort();
     let extra = files.len().saturating_sub(keep);
-    for (_, path) in files.iter().filter(|(_, p)| !protect.contains(p)).take(extra) {
+    for (_, path) in files
+        .iter()
+        .filter(|(_, p)| !protect.contains(p))
+        .take(extra)
+    {
         fs::remove_file(path)?;
     }
     Ok(())
 }
 
-/// Ảnh đang làm hình nền hoặc ảnh khoá, xoá đi là màn hình trống.
+/// Pictures in use as wallpaper or lock screen. Deleting one would leave the screen empty.
 fn in_use() -> Result<HashSet<PathBuf>> {
     let state = config::load_state()?;
     let used = [state.wallpaper, state.lock];
@@ -269,7 +273,7 @@ fn fetch(entry: &Entry, topic_changed: bool, report: Report) -> Result<()> {
     let mut fresh = HashSet::new();
     let mut failed = None;
     match sources::find(&agent, entry)? {
-        // Địa chỉ trả thẳng ra ảnh, thường mỗi lần một ảnh khác: hỏi tới khi gặp ảnh đã có.
+        // An address that opens a picture directly, usually another one each time: ask until a known one comes back.
         Found::Picture(mut data) => {
             let mut meter = Meter::new(&entry.id, BATCH, report);
             for left in (0..BATCH).rev() {
@@ -312,7 +316,7 @@ fn fetch(entry: &Entry, topic_changed: bool, report: Report) -> Result<()> {
             }
         }
     }
-    // Thiếu vài ảnh thì thôi, chỉ báo lỗi khi không tải được ảnh nào.
+    // A few missing pictures are fine. Report an error only when not one arrived.
     if let (true, Some(e)) = (fresh.is_empty(), failed) {
         return Err(e);
     }
@@ -321,8 +325,8 @@ fn fetch(entry: &Entry, topic_changed: bool, report: Report) -> Result<()> {
     prune(&dir, keep, &fresh)
 }
 
-/// Cửa sổ, lần đăng nhập và bộ hẹn giờ là các tiến trình khác nhau; ai đến sau thì chờ.
-/// Khoá tự nhả khi giá trị trả về bị huỷ, kể cả khi tiến trình bị tắt ngang.
+/// The window, the login and the timer are separate processes. Whoever comes later waits.
+/// The lock is released when the returned value is dropped, even if the process is killed.
 fn one_at_a_time() -> Result<fs::File> {
     let base = base()?;
     fs::create_dir_all(&base)?;
@@ -335,7 +339,7 @@ pub fn status() -> Result<Status> {
     config::load_online()
 }
 
-/// Tải ảnh mới. `force`: tải kể cả khi vừa tải xong; `only`: chỉ một nguồn.
+/// Downloads new pictures. `force`: even right after a download; `only`: just one source.
 pub fn refresh(force: bool, only: Option<&str>, report: Report) -> Result<Status> {
     let _lock = one_at_a_time()?;
     let entries = config::load()?.sources;
@@ -351,7 +355,7 @@ pub fn refresh(force: bool, only: Option<&str>, report: Report) -> Result<Status
             due.then_some((e, changed))
         })
         .collect();
-    // Mỗi nguồn một luồng, để trang chậm không bắt các trang khác chờ.
+    // One thread for each source, so that a slow site does not hold up the others.
     let results: Vec<_> = std::thread::scope(|s| {
         let jobs: Vec<_> = due
             .iter()
@@ -376,13 +380,13 @@ pub fn refresh(force: bool, only: Option<&str>, report: Report) -> Result<Status
     Ok(status)
 }
 
-/// Xoá ảnh đã tải của một nguồn tự thêm.
+/// Deletes the downloaded pictures of a source somebody added.
 pub fn remove(id: &str) -> Result<Status> {
     let _lock = one_at_a_time()?;
     let dir = folder(id)?;
     if dir.exists() {
         prune(&dir, 0, &in_use()?)?;
-        // Còn ảnh đang dùng thì thư mục chưa trống, cứ để đó.
+        // A picture still in use keeps the folder from being empty. Leave it there.
         let _ = fs::remove_dir(&dir);
     }
     let mut status = status()?;
@@ -391,8 +395,8 @@ pub fn remove(id: &str) -> Result<Status> {
     Ok(status)
 }
 
-/// Tự tải khi không có cửa sổ: lúc đăng nhập (`login`) và mỗi vài giờ bởi bộ hẹn giờ.
-/// Lúc mới mở máy mạng thường chưa sẵn sàng, nên lỗi thì chờ rồi thử lại vài lần.
+/// Downloads without a window: at login (`login`) and every few hours from the timer.
+/// Right after the computer starts the network is often not ready, so after an error it waits and tries again a few times.
 pub fn automatic(login: bool) -> Result<()> {
     let mut force = match config::load()?.settings.refresh {
         Refresh::Daily => false,
@@ -401,7 +405,7 @@ pub fn automatic(login: bool) -> Result<()> {
     };
     for wait in [5, 20, 60, 180] {
         let status = refresh(force, None, &|_| ())?;
-        // Các lần sau chỉ tải lại nguồn bị lỗi.
+        // Later rounds only fetch the sources that failed.
         force = false;
         let failed = config::load()?
             .sources
@@ -442,7 +446,7 @@ mod tests {
         let report = |p: Progress| seen.lock().unwrap().push((p.done, p.percent));
         let mut meter = Meter::new("x", 2, &report);
         meter.show(0.5);
-        meter.show(0.1); // ảnh hỏng, tải ảnh khác từ đầu
+        meter.show(0.1); // a broken picture, the next one starts from zero
         meter.finish_one();
         meter.show(0.5);
         meter.finish_one();

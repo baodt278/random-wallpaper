@@ -6,12 +6,12 @@ import { changed, flush, rescan, store } from "./store";
 import { attempt, confirmBox, toast } from "./ui";
 
 let busy = false;
-/** Chỉ đổi một lần một lúc; bấm dồn dập thì các lần sau bị bỏ qua. */
+/** One change at a time. Clicks that come in the meantime are ignored. */
 async function change(run: () => Promise<State>) {
   if (busy) return;
   busy = true;
   document.body.classList.add("busy");
-  // Phần Rust đọc cài đặt từ đĩa, nên phải ghi xong trước.
+  // The Rust side reads the settings from disk, so they must be written first.
   await flush();
   if (!(await attempt(async () => (store.state = await run())))) store.state = await api.state().catch(() => store.state);
   busy = false;
@@ -19,7 +19,7 @@ async function change(run: () => Promise<State>) {
   changed();
 }
 
-/** Ubuntu chưa có tiện ích thì đổi ảnh khoá cũng chưa thấy gì, phải nói rõ kẻo tưởng bị lỗi. */
+/** On Ubuntu without the extension a new lock screen picture does not show yet. Say so, or it looks broken. */
 function lockHint(target: Target) {
   if (target !== "lock" || store.env.lockSupport === "ready") return;
   toast(
@@ -50,7 +50,7 @@ export async function removeFolder(path: string) {
   await rescan();
 }
 
-/** Tải ảnh mới từ một nguồn, hoặc mọi nguồn đang bật. */
+/** Downloads new pictures from one source, or from every source that is on. */
 export async function download(only?: string) {
   if (store.downloading) return;
   store.downloading = true;
@@ -63,10 +63,10 @@ export async function download(only?: string) {
   await attempt(rescan);
 }
 
-/** Bộ hẹn giờ của hệ điều hành chỉ cần chạy khi chọn "mỗi ngày" và có nguồn đang bật. */
+/** The timer of the operating system is only needed for "every day" with at least one source on. */
 export const syncDaily = () => attempt(() => api.setDaily(store.settings.refresh === "daily" && store.sources.some((s) => s.on)));
 
-/** Lần tải ngầm có thể đã thêm ảnh trong lúc cửa sổ đang mở. */
+/** A download in the background may have added pictures while the window was open. */
 export async function catchUp() {
   if (store.downloading) return;
   const online = await api.onlineStatus();

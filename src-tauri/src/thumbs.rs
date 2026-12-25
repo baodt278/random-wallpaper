@@ -1,4 +1,4 @@
-//! Ảnh thu nhỏ cho giao diện, lưu sẵn trong thư mục cache.
+//! Small pictures for the window, kept in the cache folder.
 
 use crate::library::supported;
 use anyhow::{bail, Context, Result};
@@ -11,7 +11,7 @@ use std::{
     path::Path,
 };
 
-/// `width` chỉ nhận vài cỡ cố định để cache không phình ra.
+/// `width` accepts only a few fixed sizes so that the cache does not swell.
 pub fn jpeg(path: &Path, width: u32) -> Result<Vec<u8>> {
     if !supported(path) || ![320, 960].contains(&width) {
         bail!("unsupported");
@@ -30,14 +30,14 @@ pub fn jpeg(path: &Path, width: u32) -> Result<Vec<u8>> {
     let mut decoder = ImageReader::open(path)?
         .with_guessed_format()?
         .into_decoder()?;
-    // Ảnh chụp dọc bằng điện thoại chỉ ghi hướng xoay trong EXIF.
+    // A portrait photo from a phone only notes its rotation in EXIF.
     let orientation = decoder.orientation()?;
     let mut picture = DynamicImage::from_decoder(decoder)?.thumbnail(width, width);
     picture.apply_orientation(orientation);
     let mut data = vec![];
     JpegEncoder::new_with_quality(&mut data, 85).encode_image(&picture.to_rgb8())?;
 
-    // Không ghi được cache thì vẫn hiện ảnh.
+    // When the cache cannot be written the picture still shows.
     let _ = (|| -> Result<()> {
         fs::create_dir_all(&dir)?;
         let mut tmp = tempfile::NamedTempFile::new_in(&dir)?;

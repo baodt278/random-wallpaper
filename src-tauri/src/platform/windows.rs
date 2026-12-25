@@ -1,4 +1,4 @@
-//! Windows 11: ảnh nền qua IDesktopWallpaper, ảnh khoá qua WinRT LockScreen.
+//! Windows 11: the wallpaper through IDesktopWallpaper, the lock screen picture through the WinRT LockScreen.
 
 use super::LockSupport;
 use crate::lang::tr;
@@ -25,7 +25,7 @@ pub fn default_folders() -> Vec<String> {
     vec![format!(r"{root}\Web\Wallpaper")]
 }
 
-/// COM gắn với từng luồng, nên mỗi lần gọi dùng một luồng riêng cho chắc.
+/// COM belongs to a thread, so to be safe every call gets a thread of its own.
 fn in_com<T: Send>(f: impl FnOnce() -> Result<T> + Send) -> Result<T> {
     std::thread::scope(|s| {
         s.spawn(|| {
@@ -40,7 +40,7 @@ fn in_com<T: Send>(f: impl FnOnce() -> Result<T> + Send) -> Result<T> {
 pub fn set_wallpaper(path: &Path) -> Result<()> {
     in_com(|| unsafe {
         let desktop: IDesktopWallpaper = CoCreateInstance(&DesktopWallpaper, None, CLSCTX_ALL)?;
-        // Không chỉ màn hình nào = đặt cho mọi màn hình.
+        // No monitor named = every monitor.
         desktop.SetWallpaper(None, &HSTRING::from(path))?;
         desktop.SetPosition(DWPOS_FILL)?;
         Ok(())
@@ -89,10 +89,10 @@ pub fn set_autostart(on: bool) -> Result<()> {
     Ok(())
 }
 
-// ---- Hẹn giờ tải ảnh ----
+// ---- The download timer ----
 
 const TASK: &str = "Random Wallpaper Download";
-/// Không để cửa sổ dòng lệnh nháy lên khi gọi schtasks.
+/// Keeps a console window from flashing up when schtasks is called.
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 fn schtasks(args: &[&str]) -> Result<()> {
@@ -106,8 +106,8 @@ fn schtasks(args: &[&str]) -> Result<()> {
     Ok(())
 }
 
-/// Dùng XML vì tham số dòng lệnh của schtasks không tắt được luật "không chạy khi dùng pin"
-/// và không bật được "chạy bù khi lỡ giờ".
+/// XML, because the command line of schtasks can neither turn off the rule "do not run on battery"
+/// nor turn on "run as soon as possible after a missed start".
 fn task_xml(exe: &str) -> String {
     let exe = exe
         .replace('&', "&amp;")
@@ -145,14 +145,22 @@ pub fn set_daily(on: bool) -> Result<()> {
     if on {
         let exe = tauri::utils::platform::current_exe()?;
         let mut file = tempfile::Builder::new().suffix(".xml").tempfile()?;
-        // schtasks đòi UTF-16 có dấu thứ tự byte ở đầu.
+        // schtasks insists on UTF-16 with a byte order mark at the start.
         file.write_all(&[0xFF, 0xFE])?;
         for unit in task_xml(&exe.to_string_lossy()).encode_utf16() {
             file.write_all(&unit.to_le_bytes())?;
         }
-        // Đóng file trước, không thì schtasks không mở được.
+        // Close the file first, or schtasks cannot open it.
         let path = file.into_temp_path();
-        schtasks(&["/Create", "/F", "/TN", TASK, "/XML", &path.to_string_lossy()]).context(tr(
+        schtasks(&[
+            "/Create",
+            "/F",
+            "/TN",
+            TASK,
+            "/XML",
+            &path.to_string_lossy(),
+        ])
+        .context(tr(
             "Windows refused the daily download schedule",
             "Windows không nhận lịch tải ảnh mỗi ngày",
         ))
@@ -167,7 +175,7 @@ pub fn set_daily(on: bool) -> Result<()> {
 mod tests {
     use super::*;
 
-    /// Chỉ chạy trên máy build: đăng ký thật với Task Scheduler rồi gỡ ra.
+    /// Only for build machines: really registers with the Task Scheduler and removes it again.
     #[test]
     #[ignore = "changes the scheduled tasks of this computer"]
     fn registers_and_removes_the_daily_task() {

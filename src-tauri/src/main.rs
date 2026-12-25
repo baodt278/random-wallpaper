@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod app;
 mod config;
 mod lang;
 mod library;
@@ -31,20 +32,25 @@ fn text(e: anyhow::Error) -> String {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Environment {
+    name: &'static str,
     version: &'static str,
     windows: bool,
+    /// False while the app has no public repository to update from.
+    updates: bool,
     default_folders: Vec<String>,
     autostart: bool,
     lock_support: LockSupport,
-    /// Thư mục chứa ảnh tải về, mỗi nguồn một thư mục con mang tên id của nó.
+    /// Where downloaded pictures go: one subfolder for each source, named after its id.
     online_folder: PathBuf,
 }
 
 #[tauri::command(async)]
 fn environment() -> Environment {
     Environment {
+        name: app::NAME,
         version: env!("CARGO_PKG_VERSION"),
         windows: cfg!(windows),
+        updates: !app::REPO.is_empty(),
         default_folders: platform::default_folders(),
         autostart: platform::autostart(),
         lock_support: platform::lock_support(),
@@ -111,7 +117,7 @@ fn online_refresh(app: tauri::AppHandle, only: Option<String>) -> Reply<online::
     online::refresh(true, only.as_deref(), &report).map_err(text)
 }
 
-/// Bật hoặc tắt bộ hẹn giờ của hệ điều hành.
+/// Turns the timer of the operating system on or off.
 #[tauri::command(async)]
 fn set_daily(on: bool) -> Reply<()> {
     platform::set_daily(on).map_err(text)
@@ -141,10 +147,10 @@ fn relaunch(app: tauri::AppHandle) {
     app.request_restart();
 }
 
-/// Ảnh 4K giải mã ra hàng chục MB, nên chỉ thu nhỏ vài ảnh cùng lúc.
+/// A decoded 4K picture takes tens of MB, so only a few are made small at the same time.
 static DECODERS: Semaphore = Semaphore::const_new(4);
 
-/// `thumb://localhost/<đường dẫn đã mã hoá>?w=320`
+/// `thumb://localhost/<encoded path>?w=320`
 async fn thumb(request: Request<Vec<u8>>) -> Response<Vec<u8>> {
     let uri = request.uri();
     let path = percent_decode_str(uri.path().trim_start_matches('/'))
@@ -156,10 +162,9 @@ async fn thumb(request: Request<Vec<u8>>) -> Response<Vec<u8>> {
         .and_then(|w| w.parse().ok())
         .unwrap_or(320);
     let _permit = DECODERS.acquire().await;
-    let made = tauri::async_runtime::spawn_blocking(move || {
-        thumbs::jpeg(&PathBuf::from(path), width)
-    })
-    .await;
+    let made =
+        tauri::async_runtime::spawn_blocking(move || thumbs::jpeg(&PathBuf::from(path), width))
+            .await;
     match made {
         Ok(Ok(data)) => Response::builder()
             .header("Content-Type", "image/jpeg")
@@ -176,7 +181,7 @@ fn main() {
         if let Ok(c) = config::load() {
             lang::set(&c.settings.lang);
         }
-        // Đổi ảnh ngay từ ảnh có sẵn, rồi mới tải thêm cho những lần sau.
+        // Change to a picture that is already here first, then download more for next time.
         let changed = if shuffle { shuffle::at_login() } else { Ok(()) };
         let results = [changed, online::automatic(shuffle)];
         let errors: Vec<_> = results.into_iter().filter_map(|r| r.err()).collect();
@@ -185,7 +190,7 @@ fn main() {
         }
         std::process::exit(i32::from(!errors.is_empty()));
     }
-    // File .exe chạy thẳng có thể bị chuyển chỗ, nên mỗi lần mở lại ghi đúng đường dẫn.
+    // A bare .exe can be moved elsewhere, so every start writes down the right path again.
     if !cfg!(debug_assertions) && platform::autostart() {
         let _ = platform::set_autostart(true);
     }

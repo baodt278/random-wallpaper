@@ -1,4 +1,4 @@
-//! Tìm ảnh trong các thư mục và bốc ngẫu nhiên.
+//! Finds the pictures in folders and picks one at random.
 
 use crate::platform::FORMATS;
 use serde::Serialize;
@@ -34,7 +34,7 @@ pub fn seconds(t: SystemTime) -> u64 {
     t.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
 }
 
-/// Thư mục con cũng được tính; bỏ qua mục ẩn, lối tắt tới thư mục khác và file không đọc được.
+/// Subfolders count too. Hidden entries, links to other folders and files that cannot be read are skipped.
 fn walk(dir: &Path, out: &mut Vec<Image>) {
     for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
         let path = entry.path();
@@ -63,7 +63,7 @@ fn walk(dir: &Path, out: &mut Vec<Image>) {
 }
 
 pub fn scan(folders: &[String]) -> Vec<Folder> {
-    // Thư mục lồng nhau thì mỗi ảnh chỉ tính một lần, cho thư mục đứng trước.
+    // With folders inside each other a picture counts once, for the folder that comes first.
     let mut taken = HashSet::new();
     folders
         .iter()
@@ -81,8 +81,8 @@ pub fn scan(folders: &[String]) -> Vec<Folder> {
         .collect()
 }
 
-/// Bốc một ảnh trong `pool` chưa dùng ở lượt này. Hết ảnh thì `pool` sang lượt mới,
-/// tránh lặp lại ngay ảnh đang dùng.
+/// Picks a picture of `pool` that was not used in this round. When all are used, `pool` starts a new round
+/// and avoids repeating the current picture right away.
 pub fn pick(pool: &[String], seen: &mut Vec<String>, current: &[String]) -> Option<String> {
     let used: HashSet<&String> = seen.iter().collect();
     let mut fresh: Vec<&String> = pool.iter().filter(|p| !used.contains(p)).collect();
@@ -91,7 +91,7 @@ pub fn pick(pool: &[String], seen: &mut Vec<String>, current: &[String]) -> Opti
         if fresh.is_empty() {
             fresh = pool.iter().collect();
         }
-        // Chỉ xoá phần của `pool`: ảnh trên máy và ảnh từ mạng đếm lượt riêng.
+        // Clear only what belongs to `pool`: local pictures and web pictures have separate rounds.
         let round: HashSet<&String> = pool.iter().collect();
         seen.retain(|s| !round.contains(s));
     }
@@ -154,7 +154,8 @@ mod tests {
         fs::write(dir.path().join("empty.jpg"), "").unwrap();
         let text = |p: &Path| p.to_str().unwrap().to_string();
         let found = scan(&[text(dir.path()), text(&sub), "/no/such/folder".into()]);
-        let list = |i: usize| -> Vec<_> { found[i].images.iter().map(|x| x.name.as_str()).collect() };
+        let list =
+            |i: usize| -> Vec<_> { found[i].images.iter().map(|x| x.name.as_str()).collect() };
         assert_eq!(list(0), ["a.png", "b.JPG", "c.jpeg"]);
         assert!(list(1).is_empty() && found[1].exists);
         assert!(!found[2].exists);

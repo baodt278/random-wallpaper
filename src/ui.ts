@@ -1,7 +1,7 @@
 import { h, icon, type IconName } from "./dom";
-import { tr } from "./i18n";
+import { tr, type Text } from "./i18n";
 
-// ---- Thông báo ----
+// ---- Messages ----
 
 export function toast(text: string, kind: "info" | "error" = "info") {
   let host = document.querySelector(".toasts");
@@ -12,7 +12,7 @@ export function toast(text: string, kind: "info" | "error" = "info") {
   setTimeout(() => el.remove(), kind === "error" ? 9000 : 3500);
 }
 
-/** Chạy tác vụ, lỗi thì hiện thông báo thay vì nuốt mất. */
+/** Runs a task and shows its error instead of losing it. */
 export async function attempt(f: () => Promise<unknown>): Promise<boolean> {
   try {
     await f();
@@ -23,7 +23,7 @@ export async function attempt(f: () => Promise<unknown>): Promise<boolean> {
   }
 }
 
-// ---- Hộp thoại ----
+// ---- Dialogs ----
 
 interface ModalOptions<T> {
   title: string;
@@ -31,11 +31,11 @@ interface ModalOptions<T> {
   ok?: string;
   danger?: boolean;
   wide?: boolean;
-  /** false = chỉ có một nút đóng. */
+  /** false: only one button, to close. */
   cancel?: boolean;
-  /** Giá trị trả về khi bấm OK; trả undefined để giữ hộp thoại mở. */
+  /** The answer when OK is pressed. Return undefined to keep the dialog open. */
   value: () => T | undefined;
-  /** Cho phép đóng từ bên ngoài. */
+  /** Hands out a way to close the dialog from outside. */
   bind?: (close: () => void) => void;
 }
 
@@ -81,7 +81,7 @@ export function modal<T>(o: ModalOptions<T>): Promise<T | null> {
     const first =
       form.querySelector<HTMLElement>("[autofocus]") ??
       form.querySelector<HTMLElement>(".modal-body input, .modal-body select") ??
-      // Thao tác không hoàn tác được thì trỏ sẵn vào nút Huỷ, tránh lỡ tay Enter.
+      // What cannot be undone starts on Cancel, so that a stray Enter does no harm.
       form.querySelector<HTMLElement>(o.danger ? "footer button[type=button]" : "footer button");
     first?.focus();
     o.bind?.(() => dialog.isConnected && finish(null));
@@ -99,7 +99,7 @@ export const confirmBox = (title: string, text: string, ok = "OK", danger = fals
 
 export function askText(title: string, label: string, value = "", ok = "OK") {
   const input = h("input", { value, spellcheck: false });
-  // Đổi tên file: chọn sẵn phần tên, chừa phần đuôi.
+  // When renaming a file, select the name and leave the ending alone.
   const dot = value.lastIndexOf(".");
   setTimeout(() => input.setSelectionRange(0, dot > 0 ? dot : value.length));
   return modal({
@@ -110,21 +110,21 @@ export function askText(title: string, label: string, value = "", ok = "OK") {
   });
 }
 
-export const field = (label: string, ...controls: Node[]) =>
+export const field = (label: Text, ...controls: Node[]) =>
   h("label", { class: "field" }, h("span", {}, label), h("div", { class: "row-controls" }, ...controls));
 
-export function check(label: string, checked: boolean) {
+export function check(label: Text, checked: boolean) {
   const input = h("input", { type: "checkbox", checked });
   return { input, el: h("label", { class: "check" }, input, label) };
 }
 
-// ---- Menu chuột phải ----
+// ---- Right-click menu ----
 
 export type MenuItem =
   | { label: string; icon?: IconName; key?: string; danger?: boolean; disabled?: boolean; run: () => void }
   | "-";
 
-/** Mở menu tại con trỏ, hoặc ngay dưới `anchor` nếu là menu của một nút. */
+/** Opens at the pointer, or right below `anchor` when it belongs to a button. */
 export function menu(e: MouseEvent, items: MenuItem[], anchor?: Element) {
   e.preventDefault();
   document.querySelector(".menu")?.remove();
@@ -143,12 +143,12 @@ export function menu(e: MouseEvent, items: MenuItem[], anchor?: Element) {
           ),
     ),
   );
-  // Tooltip của phần tử bên dưới sẽ hiện đè lên menu, nên tạm gỡ nó ra.
+  // The tooltip of what lies below would cover the menu, so take it away for now.
   const titled = (e.target as Element).closest<HTMLElement>("[title]");
   const title = titled?.title ?? "";
   if (titled) titled.title = "";
   const outside = (ev: Event) => {
-    // Bấm vào menu làm phần tử đang focus nhận "blur"; chỉ đóng khi cả cửa sổ mất focus.
+    // Clicking the menu blurs whatever had the focus. Close only when the whole window loses it.
     if (ev.type === "blur" && ev.target !== window) return;
     if (ev instanceof KeyboardEvent ? ev.key === "Escape" : !el.contains(ev.target as Node)) close();
   };

@@ -1,41 +1,45 @@
-//! Cài đặt do giao diện ghi (config.json) và trạng thái do phần đổi ảnh ghi (state.json).
-//! Tách hai file để lần đổi lúc mở máy không đè lên cài đặt đang sửa.
+//! The settings, written by the window (config.json), and the state, written by the picture changer (state.json).
+//! Two files, so that a change at login never overwrites settings that are being edited.
 
-use crate::lang::tr;
+use crate::{app, lang::tr};
 use anyhow::{anyhow, Context, Result};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::{fs, io::Write, path::PathBuf};
+use std::{
+    fs,
+    io::Write,
+    path::{Path, PathBuf},
+};
 
-/// Phần của config.json mà việc đổi ảnh cần tới.
+/// The part of config.json that changing pictures needs.
 #[derive(Deserialize, Default)]
 #[serde(default)]
 pub struct Config {
-    /// None: chưa từng lưu, dùng thư mục ảnh có sẵn của hệ điều hành.
+    /// None: never saved, use the pictures that come with the operating system.
     folders: Option<Vec<String>>,
     pub skipped: Vec<String>,
-    /// Nguồn trên mạng: tắt cho tới khi người dùng bật.
+    /// Sources on the web: off until the person turns them on.
     pub sources: Vec<crate::online::Entry>,
     pub settings: Settings,
 }
 
-/// Bốc ảnh từ đâu khi có nguồn trên mạng đang bật.
+/// Where to pick from when a source on the web is on.
 #[derive(Deserialize, Clone, Copy, PartialEq, Debug)]
 #[serde(rename_all = "camelCase")]
 pub enum PickFrom {
-    /// Mỗi lần bốc, ảnh trên máy và ảnh từ mạng có cơ hội ngang nhau, dù bên nào nhiều ảnh hơn.
+    /// Each pick gives local and web pictures equal chances, whichever side has more.
     Mix,
     Local,
     Web,
 }
 
-/// Khi nào tự tải ảnh mới. Nút tải trong ứng dụng thì lúc nào cũng dùng được.
+/// When to download new pictures by itself. The download button in the app always works.
 #[derive(Deserialize, Clone, Copy, PartialEq, Debug)]
 #[serde(rename_all = "camelCase")]
 pub enum Refresh {
-    /// Mỗi ngày một lần, nhờ bộ hẹn giờ của hệ điều hành.
+    /// Once a day, by the timer of the operating system.
     Daily,
-    /// Mỗi lần đăng nhập.
+    /// At every login.
     Login,
     Manual,
 }
@@ -77,11 +81,11 @@ impl Config {
 pub struct State {
     pub wallpaper: Option<String>,
     pub lock: Option<String>,
-    /// Lần đổi gần nhất, tính bằng giây từ 1970.
+    /// The last change, in seconds since 1970.
     pub changed_at: u64,
-    /// Lỗi của lần đổi gần nhất. Lúc mở máy không có cửa sổ nào để báo, nên ghi lại cho lần mở sau.
+    /// The error of the last change. At login no window is there to show it, so it is kept for the next time one opens.
     pub error: Option<String>,
-    /// Ảnh đã dùng trong lượt này; hết lượt mới lặp lại.
+    /// Pictures used in this round. Nothing repeats before the round is over.
     pub seen: Vec<String>,
 }
 
@@ -93,15 +97,14 @@ fn path(name: &str) -> Result<PathBuf> {
                 "Không tìm thấy thư mục cấu hình"
             ))
         })?
-        .join("random-wallpaper");
+        .join(app::ID);
     fs::create_dir_all(&dir)?;
     Ok(dir.join(name))
 }
 
-/// None nếu chưa có file. File hỏng được đổi tên giữ lại chứ không ghi đè.
-fn read<T: DeserializeOwned>(name: &str) -> Result<Option<T>> {
-    let path = path(name)?;
-    let text = match fs::read_to_string(&path) {
+/// None when the file does not exist yet. A broken file is renamed and kept, never overwritten.
+fn read<T: DeserializeOwned>(path: &Path) -> Result<Option<T>> {
+    let text = match fs::read_to_string(path) {
         Ok(t) => t,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(e) => return Err(e.into()),
@@ -109,17 +112,17 @@ fn read<T: DeserializeOwned>(name: &str) -> Result<Option<T>> {
     match serde_json::from_str(&text) {
         Ok(v) => Ok(Some(v)),
         Err(_) => {
-            fs::rename(&path, path.with_extension("json.broken"))?;
+            fs::rename(path, path.with_extension("json.broken"))?;
             Ok(None)
         }
     }
 }
 
-fn write(name: &str, value: &impl Serialize) -> Result<()> {
-    let path = path(name)?;
+/// Written next to the old file and then swapped in, so a power cut leaves the old or the new one, never half.
+fn write(path: &Path, value: &impl Serialize) -> Result<()> {
     let mut tmp = tempfile::NamedTempFile::new_in(path.parent().unwrap())?;
     tmp.write_all(serde_json::to_string_pretty(value)?.as_bytes())?;
-    tmp.persist(&path).context(tr(
+    tmp.persist(path).context(tr(
         "Could not write the config file",
         "Không ghi được file cấu hình",
     ))?;
@@ -127,29 +130,68 @@ fn write(name: &str, value: &impl Serialize) -> Result<()> {
 }
 
 pub fn load_raw() -> Result<Value> {
-    Ok(read("config.json")?.unwrap_or_else(|| json!({})))
+    Ok(read(&path("config.json")?)?.unwrap_or_else(|| json!({})))
 }
 
 pub fn save_raw(config: &Value) -> Result<()> {
-    write("config.json", config)
+    write(&path("config.json")?, config)
 }
 
 pub fn load() -> Result<Config> {
-    Ok(read("config.json")?.unwrap_or_default())
+    Ok(read(&path("config.json")?)?.unwrap_or_default())
 }
 
 pub fn load_state() -> Result<State> {
-    Ok(read("state.json")?.unwrap_or_default())
+    Ok(read(&path("state.json")?)?.unwrap_or_default())
 }
 
 pub fn save_state(state: &State) -> Result<()> {
-    write("state.json", state)
+    write(&path("state.json")?, state)
 }
 
 pub fn load_online() -> Result<crate::online::Status> {
-    Ok(read("online.json")?.unwrap_or_default())
+    Ok(read(&path("online.json")?)?.unwrap_or_default())
 }
 
 pub fn save_online(status: &crate::online::Status) -> Result<()> {
-    write("online.json", status)
+    write(&path("online.json")?, status)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_back_what_was_saved() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.json");
+        assert_eq!(read::<Value>(&path).unwrap(), None);
+        write(&path, &json!({ "lang": "vi" })).unwrap();
+        write(&path, &json!({ "lang": "en" })).unwrap();
+        assert_eq!(read(&path).unwrap(), Some(json!({ "lang": "en" })));
+    }
+
+    #[test]
+    fn keeps_a_broken_file_aside() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.json");
+        fs::write(&path, "{ half").unwrap();
+        assert_eq!(read::<Value>(&path).unwrap(), None);
+        let kept = fs::read_to_string(dir.path().join("config.json.broken")).unwrap();
+        assert_eq!(kept, "{ half");
+    }
+
+    #[test]
+    fn settings_of_an_older_version_still_work() {
+        let old = json!({
+            "folders": ["/a"],
+            "settings": { "lang": "vi", "changeLock": false, "bing": true }
+        });
+        let config: Config = serde_json::from_value(old).unwrap();
+        assert_eq!(config.local_folders(), ["/a"]);
+        let s = &config.settings;
+        assert!(s.lang == "vi" && s.change_wallpaper && !s.change_lock && !s.same_image);
+        assert!(s.pick_from == PickFrom::Mix && s.refresh == Refresh::Daily);
+        assert!(config.sources.is_empty());
+    }
 }

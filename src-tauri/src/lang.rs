@@ -1,4 +1,4 @@
-//! Ngôn ngữ của thông báo gửi ra giao diện. Mặc định là tiếng Anh.
+//! The language of the messages sent to the window. English unless the window says otherwise.
 
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
@@ -20,7 +20,7 @@ pub fn tr(en: &'static str, vi: &'static str) -> &'static str {
     }
 }
 
-/// Như `format!`, với hai mẫu câu. Biến được nhúng thẳng trong mẫu: `{path}`.
+/// Like `format!`, with both sentences. Variables go straight into the text: `{path}`.
 #[macro_export]
 macro_rules! trf {
     ($en:literal, $vi:literal $(, $arg:expr)* $(,)?) => {

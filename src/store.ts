@@ -8,16 +8,16 @@ const defaults = {
   lang: "en" as Lang,
   look: "classic" as Look,
   theme: "auto" as "auto" | "light" | "dark",
-  /** Phần trăm; dưới 100 thì nhìn xuyên thấy màn hình phía sau. */
+  /** Percent. Below 100 the desktop shows through. */
   opacity: 100,
   sidebar: true,
   sidebarWidth: 250,
   changeWallpaper: true,
   changeLock: true,
   sameImage: false,
-  /** Bốc ảnh từ đâu khi có nguồn trên mạng đang bật. */
+  /** Where to pick from when a source on the web is on. */
   pickFrom: "mix" as "mix" | "local" | "web",
-  /** Khi nào tự tải ảnh mới từ các nguồn đang bật. */
+  /** When to download new pictures from the sources that are on. */
   refresh: "daily" as "daily" | "login" | "manual",
   autoUpdate: true,
   lastUpdateCheck: 0,
@@ -26,18 +26,18 @@ export type Settings = typeof defaults;
 
 export const store = {
   folders: [] as string[],
-  /** Ảnh không bao giờ được chọn. */
+  /** Pictures that are never picked. */
   skipped: [] as string[],
   settings: { ...defaults },
   env: {} as Environment,
   state: { wallpaper: null, lock: null, changedAt: 0, error: null } as State,
-  /** Nguồn trên mạng: tắt cho tới khi người dùng bật. */
+  /** Sources on the web: off until the person turns them on. */
   sources: [] as Source[],
   online: { sources: {} } as OnlineStatus,
   downloading: false,
-  /** Các nguồn đang tải; null là đang hỏi trang xem có ảnh gì. */
+  /** Sources being downloaded. null: still asking the site which pictures it has. */
   progress: new Map<string, Progress | null>(),
-  /** Kết quả quét các thư mục, theo đúng thứ tự `folders`. */
+  /** What the scan of the folders found, in the same order as `folders`. */
   library: [] as Folder[],
 };
 
@@ -55,7 +55,7 @@ export async function loadStore() {
   applyLang();
   store.state = await api.state();
   store.online = await api.onlineStatus();
-  // Đổi ảnh khi mở máy là việc chính của ứng dụng, nên bật sẵn từ lần mở đầu tiên.
+  // Changing pictures at login is what this app is for, so it is on from the very first start.
   if (first) {
     store.env.autostart = await api.setAutostart(true).catch(() => false);
     changed();
@@ -64,7 +64,7 @@ export async function loadStore() {
 
 function loadSources(c: Record<string, unknown>) {
   const saved = Array.isArray(c.sources) ? (c.sources as Source[]) : [];
-  // Bản 0.2 và 0.3 ghi hai nguồn đầu tiên ngay trong phần cài đặt.
+  // Versions 0.2 and 0.3 kept the first two sources right in the settings.
   const old = store.settings as unknown as Record<string, unknown>;
   const blank = (id: string): Source => ({ id, on: old[id] === true, topic: id === "wallhaven" ? String(old.wallhavenTopic ?? "") : "", name: "", url: "" });
   const known = builtins.map((b) => saved.find((s) => s.id === b.id) ?? blank(b.id));
@@ -73,7 +73,7 @@ function loadSources(c: Record<string, unknown>) {
 }
 
 export const sourceFolder = (id: string) => store.env.onlineFolder + (store.env.windows ? "\\" : "/") + id;
-/** Nguồn ứng với thư mục ảnh tải về, không phải thì undefined. */
+/** The source a folder of downloaded pictures belongs to, undefined for any other folder. */
 export const sourceOf = (path: string) => store.sources.find((s) => sourceFolder(s.id) === path);
 
 export async function rescan() {
@@ -88,7 +88,7 @@ function applyLang() {
 
 let timer = 0;
 let pending = false;
-/** Báo giao diện vẽ lại ngay, còn ghi đĩa thì gộp các thay đổi liên tiếp. */
+/** Redraws at once; writing to disk waits so that quick changes are saved together. */
 export function changed() {
   applyLang();
   listeners.forEach((f) => f());

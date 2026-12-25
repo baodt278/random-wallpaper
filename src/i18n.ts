@@ -1,31 +1,33 @@
 export type Lang = "en" | "vi";
 let current: Lang = "en";
 
-/** Câu chữ dựng một lần rồi hiện mãi (thanh công cụ, nút…), cần đổi theo khi đổi ngôn ngữ. */
+/** A text made once that stays on the screen (toolbar, buttons) and has to follow a change of language. */
 export class Live {
-  constructor(
-    private en: string,
-    private vi: string,
-  ) {}
+  private readonly en: string;
+  private readonly vi: string;
+  constructor(en: string, vi: string) {
+    this.en = en;
+    this.vi = vi;
+  }
   toString() {
     return current === "vi" ? this.vi : this.en;
   }
 }
 export type Text = string | Live;
 
-/** Dùng cho chữ dựng lại mỗi lần hiện: menu, hộp thoại, thông báo. */
+/** For texts made anew each time they show: menus, dialogs, messages. */
 export const tr = (en: string, vi: string) => (current === "vi" ? vi : en);
 export const live = (en: string, vi: string) => new Live(en, vi);
 
 const bound = new Set<{ ref: WeakRef<object>; apply: (target: never) => void }>();
 
-/** Đặt chữ ngay và đặt lại mỗi khi đổi ngôn ngữ, chừng nào phần tử còn tồn tại. */
+/** Sets the text now and again whenever the language changes, for as long as the target exists. */
 export function bind<T extends object>(target: T, apply: (target: T) => void) {
   apply(target);
   bound.add({ ref: new WeakRef(target), apply });
 }
 
-/** Trả về true nếu ngôn ngữ thực sự thay đổi. */
+/** True when the language really changed. */
 export function setLang(lang: Lang): boolean {
   if (lang === current) return false;
   current = lang;

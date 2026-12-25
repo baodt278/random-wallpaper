@@ -1,11 +1,12 @@
 import { reveal, toggleSkip, useImage } from "./actions";
 import { thumb, type Image } from "./api";
-import { formatSize, h, icon } from "./dom";
+import { formatSize } from "./core";
+import { h, icon } from "./dom";
 import { tr } from "./i18n";
 import { store } from "./store";
 import { menu, modal, type MenuItem } from "./ui";
 
-/** "all", "skipped" hoặc đường dẫn một thư mục. */
+/** "all", "skipped" or the path of a folder. */
 export type View = string;
 
 export const allImages = () => store.library.flatMap((f) => f.images);
@@ -61,7 +62,7 @@ export function libraryPage() {
   const el = h("div", { class: "page" }, grid, empty);
   let drawn = "";
 
-  /** Chỉ dựng lại lưới khi danh sách đổi, để ảnh không nháy mỗi lần bấm. */
+  /** Rebuilds the grid only when the list changes, so that pictures do not flash on every click. */
   function paint(view: View, query: string) {
     const images = select(view, query);
     const key = JSON.stringify([images.map((i) => [i.path, i.modified])]);

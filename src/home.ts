@@ -1,15 +1,14 @@
 import { reveal, setAutostart, setLockSupport, shuffle } from "./actions";
 import { thumb, type Target } from "./api";
+import { fileName } from "./core";
 import { h, icon } from "./dom";
 import { tr } from "./i18n";
 import { changed, store } from "./store";
 import { check } from "./ui";
 
-const fileName = (path: string) => path.split(/[\\/]/).pop()!;
-
 function pane(target: Exclude<Target, "both">) {
   const lock = target === "lock";
-  // Chưa có tiện ích thì GNOME lấy ảnh nền làm mờ, nên vẽ đúng như vậy.
+  // Without the extension GNOME shows the blurred wallpaper, so draw exactly that.
   const borrowed = lock && store.env.lockSupport !== "ready";
   const path = borrowed ? store.state.wallpaper : store.state[target];
   const now = new Date();
