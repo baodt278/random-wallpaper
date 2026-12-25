@@ -1,0 +1,6 @@
+{
+  "files": {},
+  "vietnamese": {
+    "src-tauri/extension/extension.js": "the app compares the installed copy with this file byte by byte, so even a new comment asks everyone to install the extension again; translate it together with the next real change"
+  }
+}

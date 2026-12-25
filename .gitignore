@@ -1,6 +1,8 @@
-node_modules
-dist
-src-tauri/target
-src-tauri/gen
-.idea
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/
+.env
+.env.*
+.idea/
 .claude/settings.local.json

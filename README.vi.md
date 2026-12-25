@@ -58,8 +58,11 @@ App chỉ kết nối mạng để kiểm tra bản mới trên GitHub (tắt đ
 
 ```bash
 npm install
-npm run tauri dev
-npm run tauri build -- --bundles deb
+npm run tauri dev                       # chạy thử
+./check.sh                              # mọi kiểm tra, GitHub chạy đúng lệnh này
+npm run tauri build -- --bundles deb    # đóng gói cho Ubuntu
 ```
 
-`random-wallpaper --shuffle` đổi ảnh rồi thoát, không mở cửa sổ; đây là lệnh chạy lúc đăng nhập. `--download` chỉ tải ảnh mới khi đã tới lượt. Gói Windows do `.github/workflows/build.yml` build.
+`random-wallpaper --shuffle` đổi ảnh rồi thoát, không mở cửa sổ; đây là lệnh chạy lúc đăng nhập. `--download` chỉ tải ảnh mới khi đã tới lượt.
+
+Tài liệu: [ứng dụng phải làm được gì](docs/REQUIREMENTS.md), [mã nào nằm ở đâu](docs/ARCHITECTURE.md), [chuẩn code](docs/CODE_STYLE.md), [kiểm thử](docs/TESTING.md), [phát hành](docs/RELEASING.md), [các bản đã ra](CHANGELOG.md). Gói cho Ubuntu và Windows do GitHub đóng khi đẩy tag.

@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "ask": ["Bash(git push:*)", "Bash(git tag:*)", "Bash(gh release:*)", "Bash(gh repo:*)"],
+    "deny": ["Read(./.env)", "Read(./**/*.keystore)"]
+  },
+  "hooks": {
+    "Stop": [{ "hooks": [{ "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/tools/before_done.sh", "timeout": 600 }] }]
+  }
+}

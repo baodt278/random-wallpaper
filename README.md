@@ -56,8 +56,11 @@ The app goes online only to check GitHub for updates (can be turned off) and to 
 
 ```bash
 npm install
-npm run tauri dev
-npm run tauri build -- --bundles deb
+npm run tauri dev                       # try it
+./check.sh                              # every check, GitHub runs this same command
+npm run tauri build -- --bundles deb    # package for Ubuntu
 ```
 
-`random-wallpaper --shuffle` changes the pictures and exits without opening a window; this is what runs at login. `--download` only fetches new pictures when they are due. To release: set the same version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`, then push a `v1.2.3` tag. GitHub builds the Ubuntu and Windows packages and attaches them to the release.
+`random-wallpaper --shuffle` changes the pictures and exits without opening a window; this is what runs at login. `--download` only fetches new pictures when they are due.
+
+Documents, in Vietnamese: [what the app must do](docs/REQUIREMENTS.md), [where the code is](docs/ARCHITECTURE.md), [code style](docs/CODE_STYLE.md), [testing](docs/TESTING.md), [releasing](docs/RELEASING.md), [changes](CHANGELOG.md). GitHub builds the Ubuntu and Windows packages when a tag is pushed.
