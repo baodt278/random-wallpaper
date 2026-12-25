@@ -21,8 +21,8 @@ export function formatTime(seconds: number): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
-/** Once a day. */
-export const isUpdateCheckDue = (lastMs: number, nowMs: number) => nowMs - lastMs >= DAY_MS;
+/** Once a day. A clock that was set back must not stop the checks for good. */
+export const isUpdateCheckDue = (lastMs: number, nowMs: number) => nowMs < lastMs || nowMs - lastMs >= DAY_MS;
 
 /** The last part of a path, on Ubuntu and on Windows. */
 export const fileName = (path: string) => path.split(/[\\/]/).pop()!;

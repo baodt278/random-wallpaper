@@ -37,7 +37,7 @@ pages = {f: read(f) for f in sorted((ROOT / "src").rglob("*")) if f.suffix in {"
 rust = {f: re.split(r"#\[cfg\(test\)\]\s*mod \w+ \{", read(f))[0] for f in sorted((RUST / "src").rglob("*.rs")) if f.stem != "tests"}
 
 for f, text in pages.items():
-    for m in re.finditer(r"\.(innerHTML|outerHTML)\s*\+?=(?!=)\s*(?!\"\"|'')|\.insertAdjacentHTML\(|document\.write\(", text):
+    for m in re.finditer(r"\.(innerHTML|outerHTML)\s*\+?=(?!=)(?!\s*(?:\"\"|''))|\.insertAdjacentHTML\(|document\.write\(", text):
         if f.name != HTML_FILE:
             errors.append(f"{f.relative_to(ROOT)}:{text.count(chr(10), 0, m.start()) + 1}: build elements with h() or textContent, not HTML from text")
 

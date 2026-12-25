@@ -24,3 +24,8 @@ test("a file name comes out of paths from both systems", () => {
   assert.equal(fileName("/usr/share/backgrounds/a b.jpg"), "a b.jpg");
   assert.equal(fileName("C:\\Windows\\Web\\Wallpaper\\img0.jpg"), "img0.jpg");
 });
+
+test("a clock that was set back does not stop the search for updates", () => {
+  const day = 24 * 3600 * 1000;
+  assert.equal(isUpdateCheckDue(5 * day, day), true);
+});

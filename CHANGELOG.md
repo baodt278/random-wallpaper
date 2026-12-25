@@ -2,6 +2,11 @@
 
 Mỗi dòng nói người dùng được gì, kèm mã yêu cầu. Bản mới nhất nằm trên cùng.
 
+## 0.5.1
+
+- App vẫn tìm bản mới khi đồng hồ máy từng bị chỉnh lùi (R12).
+- Bên trong: dọn mã, thêm test và tài liệu.
+
 ## 0.5.0
 
 - Tự tải ảnh mới mỗi ngày mà không cần để ứng dụng chạy ngầm; hoặc chọn chỉ tải khi đăng nhập, hay chỉ khi bấm (R14, C04).

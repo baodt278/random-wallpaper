@@ -50,6 +50,9 @@ def template(text, i):
                 if c in "\"'" and (m := QUOTED.match(text, i)):
                     i = m.end()
                     continue
+                if c == "/" and text[inner:i].rstrip()[-1:] in ("", *"(,=:[!&|?{;>") and (m := REGEX.match(text, i)):
+                    i = m.end()
+                    continue
                 depth += (c == "{") - (c == "}")
                 i += 1
             found.append((True, inner, i - 1))
@@ -134,6 +137,8 @@ for f in files:
             problem = "write the comment in English"
         elif kind == "string" and ACCENT.search(s) and not is_test and not BOTH & set(calls) and s[1:-1] not in OWN_NAME:
             problem = f"put this text in the language files: {s[:40]}"
+        elif kind == "name" and f.suffix in (".tsx", ".jsx") and (is_allowed or ACCENT.search(s)):
+            problem = None if is_test else "put the text between the tags in the language files"
         elif kind == "name" and (ACCENT.search(s) or parts(s) & WORDS):
             problem = f"use an English name instead of {s}"
         if problem and (line, problem) not in seen:
