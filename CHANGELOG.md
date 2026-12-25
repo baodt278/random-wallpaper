@@ -2,6 +2,10 @@
 
 Mỗi dòng nói người dùng được gì, kèm mã yêu cầu. Bản mới nhất nằm trên cùng.
 
+## 0.5.2
+
+- Biểu tượng gọn hơn: chỉ còn màn hình với ảnh nền, bỏ hình nhỏ ở góc.
+
 ## 0.5.1
 
 - App vẫn tìm bản mới khi đồng hồ máy từng bị chỉnh lùi (R12).
