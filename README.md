@@ -25,7 +25,8 @@ Open **Random Wallpaper**, click **Install** on the In use tab, then log out and
 - **Change pictures every time I log in**: wallpaper, lock screen, or the same picture for both.
 - **Your folders**, including subfolders. The pictures that come with the system are used at first.
 - Every picture is used once before any is repeated.
-- **Free pictures from the web** (all off by default, no API keys): Bing, Windows Spotlight, Unsplash (through Picsum), Wikimedia Commons, Wallhaven and NASA. The last three take a topic. Each source shows its progress while downloading. Up to 8 new pictures are fetched per source each time and about 30 are kept. They belong to their authors, so use them only as your own wallpaper.
+- **Free pictures from the web** (all off by default, no API keys): Bing, Windows Spotlight, Unsplash (through Picsum), Wikimedia Commons, Wallhaven and NASA. The last three take a topic. Each source shows its progress while downloading. Up to 8 new pictures are fetched per source each time. They belong to their authors, so use them only as your own wallpaper.
+- **Each source keeps** 10 to 100 pictures, 30 at first. Turn on **Delete web pictures after use** and a used picture is deleted, never shown again and never downloaded again. Pictures in your own folders are never deleted.
 - **Your own sources**: paste the address of an RSS feed, a JSON API, a web page with links to large pictures, or a link that opens a picture directly.
 - **Get new pictures** every day (a systemd timer or a Windows scheduled task, so nothing stays running), only when you log in, or only when you click **Download now**.
 - **Pick from**: mix both (equal chances), only your folders, or only the web.

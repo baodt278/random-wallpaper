@@ -12,12 +12,12 @@
 | `check_app.py` | C03, số phiên bản, `csp`, lệnh khớp hai bên |
 | `core.test.ts` | R12: lịch tìm bản mới. R05: tên file, kích thước, giờ hiện ra |
 | `i18n.test.ts` | R08: chữ trên màn hình đổi theo ngôn ngữ |
-| Test trong `config.rs` | C01: file thiết lập hỏng thì giữ lại, thiết lập của bản cũ vẫn đọc được |
+| Test trong `config.rs` | C01: file thiết lập hỏng thì giữ lại, thiết lập của bản cũ vẫn đọc được và không làm mất ảnh |
 | Test trong `library.rs` | R03, R04: quét thư mục con, dùng hết ảnh rồi mới lặp |
-| Test trong `shuffle.rs` | R04, R11: bỏ ảnh hỏng, trộn hai bên ngang nhau |
+| Test trong `shuffle.rs` | R04, R11: bỏ ảnh hỏng, trộn hai bên ngang nhau. R17: ảnh đã dùng chỉ hiện lại khi không còn ảnh nào khác |
 | Test trong `thumbs.rs` | R05: ảnh thu nhỏ đúng cỡ, không đọc file không phải ảnh |
 | Test trong `online/sources.rs` | R10, R13, C03, C05: đọc câu trả lời của từng trang, bỏ địa chỉ và tên file lạ |
-| Test trong `online/mod.rs` | R15, C05, C06: phần trăm chỉ tăng, giữ ảnh đang dùng, chỉ nhận ảnh vừa màn hình |
+| Test trong `online/mod.rs` | R15, C05, C06: phần trăm chỉ tăng, giữ ảnh đang dùng, chỉ nhận ảnh vừa màn hình. R16, R17: tải vừa đủ giới hạn, chỉ xoá ảnh do ứng dụng tải |
 | Test trong `platform/linux.rs` | R01, R06, R14: file tự chạy, danh sách tiện ích và bộ hẹn giờ viết đúng |
 | Test trong `platform/windows.rs` | R01: lệnh tự chạy có đường dẫn Windows nhận. R14: đăng ký rồi gỡ lịch thật trong Task Scheduler. Chỉ chạy trên máy Windows của GitHub |
 | Test trong `update.rs` | R12: chỉ nhận bản mới hơn, đúng kho, có mã kiểm |
@@ -43,6 +43,8 @@ Trước mỗi bản phát hành, đi hết bảng này trên cả Ubuntu và Wi
 | T11 | Chọn từng kiểu ở sáng và tối, bấm Huỷ rồi làm lại và bấm Lưu | Thấy ngay khi chọn; Huỷ thì về như cũ; Lưu thì mở lại vẫn còn | R09 |
 | T12 | Cài bản trước, đổi vài thiết lập và tải ít ảnh, bấm Cập nhật khi thanh báo hiện | Lên bản mới, thiết lập và ảnh còn nguyên | R12, C01 |
 | T13 | Kéo cửa sổ, nhấp đúp thanh trên, thu nhỏ, đóng | Như mọi ứng dụng khác của hệ điều hành | R09 |
+| T14 | Ở tab Nguồn ảnh, chọn mỗi nguồn giữ 10 ảnh rồi bấm Tải ngay | Mỗi nguồn còn nhiều nhất 10 ảnh, ảnh đang dùng vẫn còn; tổng số ảnh và dung lượng đổi theo | R16, C06 |
+| T15 | Bật xoá ảnh sau khi dùng, chọn bốc ảnh từ mạng, bấm Đổi ngay hai lần, rồi Tải ngay | Ảnh của lần trước biến mất khỏi Thư viện và ổ đĩa, không bị tải lại; ảnh trong thư mục của mình còn nguyên | R17, C06 |
 
 ## Chưa thử được
 

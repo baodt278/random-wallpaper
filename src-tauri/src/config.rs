@@ -53,6 +53,10 @@ pub struct Settings {
     pub same_image: bool,
     pub pick_from: PickFrom,
     pub refresh: Refresh,
+    /// How many downloaded pictures each source keeps.
+    pub keep_per_source: usize,
+    /// Delete a downloaded picture once another one takes its place, and never download it again.
+    pub delete_used: bool,
 }
 
 impl Default for Settings {
@@ -64,6 +68,8 @@ impl Default for Settings {
             same_image: false,
             pick_from: PickFrom::Mix,
             refresh: Refresh::Daily,
+            keep_per_source: 30,
+            delete_used: false,
         }
     }
 }
@@ -87,6 +93,8 @@ pub struct State {
     pub error: Option<String>,
     /// Pictures used in this round. Nothing repeats before the round is over.
     pub seen: Vec<String>,
+    /// Downloaded pictures that were deleted after their turn, as `source/file name`.
+    pub used: Vec<String>,
 }
 
 fn path(name: &str) -> Result<PathBuf> {
@@ -192,6 +200,8 @@ mod tests {
         let s = &config.settings;
         assert!(s.lang == "vi" && s.change_wallpaper && !s.change_lock && !s.same_image);
         assert!(s.pick_from == PickFrom::Mix && s.refresh == Refresh::Daily);
+        // An update must not delete pictures that the old version kept.
+        assert!(s.keep_per_source == 30 && !s.delete_used);
         assert!(config.sources.is_empty());
     }
 }

@@ -27,7 +27,8 @@ Mở **Random Wallpaper**, bấm **Install** ở tab In use, rồi đăng xuất
 - Bật/tắt **Tự đổi ảnh mỗi khi mở máy**, chọn đổi ảnh nền, ảnh khoá, hay dùng chung một ảnh.
 - **Thêm thư mục** để dùng ảnh của bạn, tính cả thư mục con. Lúc đầu app dùng bộ ảnh có sẵn của hệ điều hành.
 - Mỗi ảnh được dùng một lần rồi mới lặp lại.
-- **Ảnh miễn phí trên mạng** (tắt sẵn, không cần khoá API): Bing, Windows Spotlight, Unsplash (qua Picsum), Wikimedia Commons, Wallhaven và NASA. Ba nguồn cuối cho gõ chủ đề bằng tiếng Anh. Ảnh được tải sẵn về máy, có thanh phần trăm cho từng nguồn. Mỗi lần lấy tối đa 8 ảnh mới và giữ khoảng 30 ảnh cho mỗi nguồn. Ảnh thuộc bản quyền của tác giả, chỉ nên dùng làm hình nền cá nhân.
+- **Ảnh miễn phí trên mạng** (tắt sẵn, không cần khoá API): Bing, Windows Spotlight, Unsplash (qua Picsum), Wikimedia Commons, Wallhaven và NASA. Ba nguồn cuối cho gõ chủ đề bằng tiếng Anh. Ảnh được tải sẵn về máy, có thanh phần trăm cho từng nguồn. Mỗi lần lấy tối đa 8 ảnh mới cho mỗi nguồn. Ảnh thuộc bản quyền của tác giả, chỉ nên dùng làm hình nền cá nhân.
+- **Mỗi nguồn giữ** 10 tới 100 ảnh, ban đầu là 30. Bật thêm **Xoá ảnh từ mạng sau khi dùng** thì ảnh dùng rồi bị xoá, không hiện lại và không bị tải lại. Ảnh trong thư mục của bạn không bao giờ bị xoá.
 - **Nguồn của riêng bạn**: dán địa chỉ RSS, API JSON, trang web có link ảnh lớn, hoặc link mở ra ảnh luôn.
 - **Tải ảnh mới** mỗi ngày (nhờ bộ hẹn giờ của hệ điều hành, app không chạy ngầm), chỉ khi mở máy, hoặc chỉ khi bạn bấm **Tải ngay**.
 - Khi đã bật nguồn trên mạng, chọn **Bốc ảnh từ**: trộn cả hai (hai bên cơ hội ngang nhau), chỉ ảnh trên máy, hoặc chỉ ảnh từ mạng.

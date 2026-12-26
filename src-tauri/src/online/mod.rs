@@ -17,13 +17,11 @@ use std::{
     fs,
     hash::{DefaultHasher, Hash, Hasher},
     io::{Cursor, Read, Write},
-    path::{Path, PathBuf},
+    path::{Component, Path, PathBuf},
     time::{Duration, SystemTime},
 };
 
-/// How many pictures each source keeps. Beyond that, the ones downloaded longest ago go.
-const KEEP: usize = 30;
-/// New pictures of each source in one download.
+/// New pictures of each source in one download, at most.
 const BATCH: usize = 8;
 /// A source somebody added can hold many small pictures, so only this many links are tried each time.
 const ATTEMPTS: usize = 24;
@@ -56,6 +54,43 @@ pub struct Fetch {
 #[serde(default)]
 pub struct Status {
     sources: BTreeMap<String, Fetch>,
+}
+
+/// What the settings say about keeping pictures.
+struct Rules {
+    /// How many each source keeps. Beyond that, the ones downloaded longest ago go.
+    limit: usize,
+    delete_used: bool,
+    /// Pictures that were deleted after their turn, see `key`.
+    used: HashSet<String>,
+    /// Pictures that are never picked.
+    skipped: HashSet<PathBuf>,
+}
+
+impl Rules {
+    fn load(config: &config::Config) -> Result<Self> {
+        let settings = &config.settings;
+        let mut used = HashSet::new();
+        if settings.delete_used {
+            used.extend(config::load_state()?.used);
+        }
+        Ok(Self {
+            limit: settings.keep_per_source,
+            delete_used: settings.delete_used,
+            used,
+            skipped: config.skipped.iter().map(PathBuf::from).collect(),
+        })
+    }
+
+    /// How many to download while `waiting` pictures are here and had no turn yet.
+    /// Used ones make room by themselves, so then only the gap is filled and nothing is thrown away unseen.
+    fn batch(&self, waiting: usize) -> usize {
+        if self.delete_used {
+            BATCH.min(self.limit.saturating_sub(waiting))
+        } else {
+            BATCH.min(self.limit)
+        }
+    }
 }
 
 /// How far the download of a source is, sent to the window.
@@ -240,13 +275,47 @@ fn hash(value: impl Hash) -> String {
     format!("{:08x}", h.finish() as u32)
 }
 
-/// Removes the oldest pictures until `keep` are left. Never touches the ones in `protect`.
-fn prune(dir: &Path, keep: usize, protect: &HashSet<PathBuf>) -> Result<()> {
-    let mut files: Vec<(SystemTime, PathBuf)> = fs::read_dir(dir)?
+/// The pictures in the folder of a source, with the time each was downloaded.
+fn pictures(dir: &Path) -> Result<Vec<(SystemTime, PathBuf)>> {
+    Ok(fs::read_dir(dir)?
         .flatten()
         .filter(|e| supported(&e.path()))
         .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
-        .collect();
+        .collect())
+}
+
+/// A change of pictures and a download can run at the same time, so the file may already be gone.
+fn delete(path: &Path) -> std::io::Result<()> {
+    match fs::remove_file(path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        result => result,
+    }
+}
+
+/// How a picture is remembered after it is deleted.
+fn key(id: &str, name: &str) -> String {
+    format!("{id}/{name}")
+}
+
+/// Deletes a downloaded picture that had its turn and returns the key to remember it by.
+/// None when it was not downloaded by this app, or when it cannot be deleted right now.
+pub fn discard(path: &Path) -> Option<String> {
+    discard_in(&base().ok()?, path)
+}
+
+fn discard_in(base: &Path, path: &Path) -> Option<String> {
+    let parts: Vec<Component> = path.strip_prefix(base).ok()?.components().collect();
+    let [Component::Normal(id), Component::Normal(name)] = parts[..] else {
+        return None;
+    };
+    let found = key(id.to_str()?, name.to_str()?);
+    delete(path).ok()?;
+    Some(found)
+}
+
+/// Removes the oldest pictures until `keep` are left. Never touches the ones in `protect`.
+fn prune(dir: &Path, keep: usize, protect: &HashSet<PathBuf>) -> Result<()> {
+    let mut files = pictures(dir)?;
     files.sort();
     let extra = files.len().saturating_sub(keep);
     for (_, path) in files
@@ -254,7 +323,7 @@ fn prune(dir: &Path, keep: usize, protect: &HashSet<PathBuf>) -> Result<()> {
         .filter(|(_, p)| !protect.contains(p))
         .take(extra)
     {
-        fs::remove_file(path)?;
+        delete(path)?;
     }
     Ok(())
 }
@@ -266,21 +335,61 @@ fn in_use() -> Result<HashSet<PathBuf>> {
     Ok(used.into_iter().flatten().map(PathBuf::from).collect())
 }
 
-fn fetch(entry: &Entry, topic_changed: bool, report: Report) -> Result<()> {
+fn fetch(entry: &Entry, topic_changed: bool, rules: &Rules, report: Report) -> Result<()> {
     let dir = folder(&entry.id)?;
     fs::create_dir_all(&dir)?;
+    let here = pictures(&dir)?;
+    let in_use_now = in_use()?;
+    let resting = here
+        .iter()
+        .filter(|(_, p)| in_use_now.contains(p) || rules.skipped.contains(p))
+        .count();
+    // Pictures of the old topic are about to go, so they do not count as waiting.
+    let waiting = if topic_changed {
+        0
+    } else {
+        here.len() - resting
+    };
+    let batch = rules.batch(waiting);
+    let mut fresh = HashSet::new();
+    if batch > 0 {
+        fresh = download(entry, &dir, batch, rules, report)?;
+    }
+    let keep = if topic_changed {
+        fresh.len()
+    } else if rules.delete_used {
+        // The limit is for pictures that still wait for their turn.
+        rules.limit + resting
+    } else {
+        rules.limit
+    };
+    fresh.extend(in_use()?);
+    prune(&dir, keep, &fresh)
+}
+
+/// Downloads up to `batch` pictures that are not here and were not used before. Returns their paths.
+fn download(
+    entry: &Entry,
+    dir: &Path,
+    batch: usize,
+    rules: &Rules,
+    report: Report,
+) -> Result<HashSet<PathBuf>> {
+    let is_known =
+        |name: &str| dir.join(name).exists() || rules.used.contains(&key(&entry.id, name));
     let agent = agent();
     let mut fresh = HashSet::new();
     let mut failed = None;
     match sources::find(&agent, entry)? {
         // An address that opens a picture directly, usually another one each time: ask until a known one comes back.
         Found::Picture(mut data) => {
-            let mut meter = Meter::new(&entry.id, BATCH, report);
-            for left in (0..BATCH).rev() {
-                let path = dir.join(format!("{}.jpg", hash(&data)));
-                if path.exists() {
+            let mut meter = Meter::new(&entry.id, batch, report);
+            for left in (0..batch).rev() {
+                let name = format!("{}.jpg", hash(&data));
+                if is_known(&name) {
                     break;
                 }
+                let path = dir.join(name);
                 save(&data, &path)?;
                 fresh.insert(path);
                 meter.finish_one();
@@ -293,12 +402,12 @@ fn fetch(entry: &Entry, topic_changed: bool, report: Report) -> Result<()> {
         Found::Links(items) => {
             let new: Vec<&Item> = items
                 .iter()
-                .filter(|i| !dir.join(&i.name).exists())
+                .filter(|i| !is_known(&i.name))
                 .take(ATTEMPTS)
                 .collect();
-            let mut meter = Meter::new(&entry.id, new.len().min(BATCH), report);
+            let mut meter = Meter::new(&entry.id, new.len().min(batch), report);
             for item in new {
-                if fresh.len() == BATCH {
+                if fresh.len() == batch {
                     break;
                 }
                 let path = dir.join(&item.name);
@@ -320,9 +429,7 @@ fn fetch(entry: &Entry, topic_changed: bool, report: Report) -> Result<()> {
     if let (true, Some(e)) = (fresh.is_empty(), failed) {
         return Err(e);
     }
-    let keep = if topic_changed { fresh.len() } else { KEEP };
-    fresh.extend(in_use()?);
-    prune(&dir, keep, &fresh)
+    Ok(fresh)
 }
 
 /// The window, the login and the timer are separate processes. Whoever comes later waits.
@@ -342,10 +449,12 @@ pub fn status() -> Result<Status> {
 /// Downloads new pictures. `force`: even right after a download; `only`: just one source.
 pub fn refresh(force: bool, only: Option<&str>, report: Report) -> Result<Status> {
     let _lock = one_at_a_time()?;
-    let entries = config::load()?.sources;
+    let config = config::load()?;
+    let rules = Rules::load(&config)?;
     let mut status = status()?;
     let now = seconds(SystemTime::now());
-    let due: Vec<(&Entry, bool)> = entries
+    let due: Vec<(&Entry, bool)> = config
+        .sources
         .iter()
         .filter(|e| e.on && only.is_none_or(|id| id == e.id))
         .filter_map(|e| {
@@ -359,7 +468,7 @@ pub fn refresh(force: bool, only: Option<&str>, report: Report) -> Result<Status
     let results: Vec<_> = std::thread::scope(|s| {
         let jobs: Vec<_> = due
             .iter()
-            .map(|(entry, changed)| s.spawn(|| fetch(entry, *changed, report)))
+            .map(|(entry, changed)| s.spawn(|| fetch(entry, *changed, &rules, report)))
             .collect();
         jobs.into_iter().map(|j| j.join()).collect()
     });
@@ -438,6 +547,43 @@ mod tests {
         let left: Vec<u64> = (0..6).filter(|n| path(*n).exists()).collect();
         assert_eq!(left, [0, 4, 5]);
         assert!(dir.path().join("notes.txt").exists());
+    }
+
+    #[test]
+    fn downloads_only_what_the_limit_leaves_room_for() {
+        let rules = |limit, delete_used| Rules {
+            limit,
+            delete_used,
+            used: HashSet::new(),
+            skipped: HashSet::new(),
+        };
+        // Old pictures go to make room, so a full folder still gets new ones.
+        assert_eq!(rules(30, false).batch(30), BATCH);
+        assert_eq!(rules(5, false).batch(0), 5);
+        // Pictures go only after their turn, so only the gap is filled.
+        assert_eq!(rules(30, true).batch(0), BATCH);
+        assert_eq!(rules(30, true).batch(28), 2);
+        assert_eq!(rules(30, true).batch(30), 0);
+        assert_eq!(rules(10, true).batch(30), 0);
+    }
+
+    #[test]
+    fn discards_only_downloaded_pictures() {
+        let base = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        fs::create_dir(base.path().join("nasa")).unwrap();
+        let picture = base.path().join("nasa").join("Ring 1.jpg");
+        let own = outside.path().join("own.jpg");
+        fs::write(&picture, "x").unwrap();
+        fs::write(&own, "x").unwrap();
+        let discard = |p: &Path| discard_in(base.path(), p);
+        assert_eq!(discard(&picture), Some("nasa/Ring 1.jpg".into()));
+        assert!(!picture.exists());
+        // Already gone counts as deleted.
+        assert_eq!(discard(&picture), Some("nasa/Ring 1.jpg".into()));
+        assert_eq!(discard(&own), None);
+        assert_eq!(discard(&base.path().join("nasa")), None);
+        assert!(own.exists() && base.path().join("nasa").exists());
     }
 
     #[test]

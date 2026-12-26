@@ -23,6 +23,8 @@ Một yêu cầu tốt nói người dùng làm được gì và thấy gì, kh�
 | R13 | Thêm và xoá được nguồn của riêng mình: RSS, API JSON, trang web có link ảnh, hoặc link mở ra ảnh | 0.4.0 |
 | R14 | Chọn được khi nào tải ảnh mới: mỗi ngày, khi đăng nhập, hoặc chỉ khi bấm | 0.5.0 |
 | R15 | Thấy phần trăm tải của từng nguồn | 0.5.0 |
+| R16 | Chọn được mỗi nguồn trên mạng giữ nhiều nhất bao nhiêu ảnh (30 nếu chưa chọn), và thấy ảnh tải về đang chiếm bao nhiêu chỗ | 0.6.0 |
+| R17 | Bật được việc xoá ảnh từ mạng sau khi dùng. Ảnh đã xoá không hiện lại, không bị tải lại; mỗi nguồn chỉ tải bù cho đủ số ảnh ở R16. Hết ảnh mới thì dùng ảnh trên máy. Tắt sẵn | 0.6.0 |
 
 ## Ràng buộc
 

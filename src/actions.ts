@@ -16,7 +16,9 @@ async function change(run: () => Promise<State>) {
   if (!(await attempt(async () => (store.state = await run())))) store.state = await api.state().catch(() => store.state);
   busy = false;
   document.body.classList.remove("busy");
-  changed();
+  // The change may have deleted pictures that the Library still shows.
+  if (store.settings.deleteUsed) await attempt(rescan);
+  else changed();
 }
 
 /** On Ubuntu without the extension a new lock screen picture does not show yet. Say so, or it looks broken. */

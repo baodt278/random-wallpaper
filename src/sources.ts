@@ -1,9 +1,9 @@
 import { addSource, download, removeSource, setSource, syncDaily } from "./actions";
 import type { Progress, Source } from "./api";
-import { formatTime } from "./core";
+import { formatSize, formatTime } from "./core";
 import { h, icon } from "./dom";
 import { tr } from "./i18n";
-import { changed, sourceFolder, store } from "./store";
+import { changed, sourceFolder, sourceOf, store } from "./store";
 import { attempt, check, field, modal } from "./ui";
 
 interface Builtin {
@@ -22,6 +22,9 @@ export const builtins: Builtin[] = [
   { id: "wallhaven", name: "Wallhaven", note: () => tr("A huge wallpaper collection", "Kho hình nền rất lớn"), topic: "mountain, space, city…" },
   { id: "nasa", name: "NASA", note: () => tr("Space, planets and Earth from above", "Vũ trụ, hành tinh và Trái Đất nhìn từ trên cao"), topic: "nebula, moon, aurora…" },
 ];
+
+/** How many pictures each source can keep. */
+const LIMITS = [10, 20, 30, 50, 100];
 
 export const sourceName = (s: Source) => builtins.find((b) => b.id === s.id)?.name ?? s.name;
 
@@ -118,6 +121,13 @@ export function sourcesPage() {
       h("button", { class: s.pickFrom === value ? "on" : "", disabled: !any, title, onclick: () => ((s.pickFrom = value), changed()) }, text);
     const when = (value: typeof s.refresh, text: string, title: string) =>
       h("button", { class: s.refresh === value ? "on" : "", disabled: !any, title, onclick: () => ((s.refresh = value), changed(), void syncDaily()) }, text);
+    const limit = (n: number) =>
+      h("button", { class: s.keepPerSource === n ? "on" : "", disabled: !any, title: tr(`At most ${n} pictures from each source. Applied at the next download.`, `Tối đa ${n} ảnh cho mỗi nguồn. Áp dụng từ lần tải tiếp theo.`), onclick: () => ((s.keepPerSource = n), changed()) }, String(n));
+    const downloaded = store.library.filter((f) => sourceOf(f.path)).flatMap((f) => f.images);
+    const size = formatSize(downloaded.reduce((sum, i) => sum + i.size, 0));
+    const once = check(tr("Delete web pictures after use and never download them again", "Xoá ảnh từ mạng sau khi dùng, không tải lại"), s.deleteUsed);
+    once.input.disabled = !any;
+    once.input.addEventListener("change", () => ((s.deleteUsed = once.input.checked), changed()));
     const custom = store.sources.filter((x) => !builtins.some((b) => b.id === x.id));
     el.replaceChildren(
       h(
@@ -163,6 +173,16 @@ export function sourcesPage() {
           h("span", { class: "grow" }),
           h("button", { class: "primary", disabled: !any || store.downloading, onclick: () => void download() }, store.downloading ? tr("Downloading…", "Đang tải…") : tr("Download now", "Tải ngay")),
         ),
+        h(
+          "div",
+          { class: "source" },
+          h("span", { class: "caption" }, tr("Each source keeps", "Mỗi nguồn giữ")),
+          h("div", { class: "segments" }, ...LIMITS.map(limit)),
+          any && h("span", { class: "muted" }, tr(`Now ${downloaded.length} pictures in all, ${size}`, `Đang có tất cả ${downloaded.length} ảnh, ${size}`)),
+        ),
+        once.el,
+        s.deleteUsed &&
+          h("p", { class: "muted sub" }, tr("A picture goes when the next shuffle replaces it. To keep one, copy it to a folder of your own: pictures there are never deleted. Downloads only fill each source up to the number above.", "Ảnh bị xoá khi lần đổi ảnh sau thay ảnh khác. Muốn giữ ảnh nào thì chép ra thư mục của bạn, ảnh ở đó không bao giờ bị xoá. App chỉ tải bù cho đủ số ảnh ở trên.")),
       ),
     );
   }

@@ -28,7 +28,7 @@ Cùng một chương trình chạy theo ba cách: mở cửa sổ, `--shuffle` (
 | `app.rs` | Tên, tên thư mục cấu hình và kho GitHub của ứng dụng |
 | `config.rs` | Đọc và ghi an toàn ba file: `config.json` (cửa sổ ghi), `state.json` (phần đổi ảnh ghi), `online.json` (phần tải ảnh ghi) |
 | `library.rs`, `shuffle.rs` | Quét thư mục, bốc ảnh, đổi ảnh |
-| `online/mod.rs` | Tải ảnh, giữ khoảng 30 ảnh mỗi nguồn, khoá để hai tiến trình không tải trùng |
+| `online/mod.rs` | Tải ảnh, giữ số ảnh mỗi nguồn theo thiết lập, xoá ảnh đã dùng, khoá để hai tiến trình không tải trùng |
 | `online/sources.rs` | Hỏi từng trang xem có ảnh nào |
 | `platform/` | Phần riêng của Ubuntu và Windows: đặt ảnh, tự chạy, hẹn giờ. Hai file có cùng bộ hàm |
 | `thumbs.rs` | Ảnh thu nhỏ, cửa sổ lấy qua địa chỉ `thumb:` |

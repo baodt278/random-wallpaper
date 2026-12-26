@@ -29,11 +29,50 @@ fn groups(config: &Config, state: &mut State) -> Vec<Vec<String>> {
             .collect()
     };
     let local = images(config.local_folders());
-    let web = images(online::enabled_folders(&config.sources));
+    let mut web = images(online::enabled_folders(&config.sources));
     // Forget pictures that were deleted, or the list grows forever.
     let known: HashSet<&String> = local.iter().chain(&web).collect();
     state.seen.retain(|s| known.contains(s));
+    if config.settings.delete_used {
+        web = unused(web, state, local.is_empty());
+    }
     choose(local, web, config.settings.pick_from)
+}
+
+/// Without the pictures that had their turn. When nothing would be left to pick from at all
+/// (`is_only_side`), they stay: showing one again is better than an error.
+fn unused(web: Vec<String>, state: &State, is_only_side: bool) -> Vec<String> {
+    let had_turn = |p: &String| {
+        state.seen.contains(p)
+            || state.wallpaper.as_ref() == Some(p)
+            || state.lock.as_ref() == Some(p)
+    };
+    if is_only_side && web.iter().all(had_turn) {
+        return web;
+    }
+    web.into_iter().filter(|p| !had_turn(p)).collect()
+}
+
+/// Deletes the downloaded pictures that had their turn and are off the screen now.
+fn discard_used(config: &Config, before: [Option<String>; 2], state: &mut State) {
+    let own = config.local_folders();
+    let had_turn: Vec<String> = state
+        .seen
+        .iter()
+        .cloned()
+        .chain(before.into_iter().flatten())
+        .filter(|p| state.wallpaper.as_ref() != Some(p) && state.lock.as_ref() != Some(p))
+        .filter(|p| !own.iter().any(|folder| Path::new(p).starts_with(folder)))
+        .collect();
+    for path in had_turn {
+        // One that cannot be deleted now stays in `seen`, so the next change tries again.
+        if let Some(key) = online::discard(Path::new(&path)) {
+            state.seen.retain(|s| *s != path);
+            if !state.used.contains(&key) {
+                state.used.push(key);
+            }
+        }
+    }
 }
 
 fn choose(local: Vec<String>, web: Vec<String>, from: PickFrom) -> Vec<Vec<String>> {
@@ -97,6 +136,7 @@ fn record(mut state: State, result: Result<()>) -> Result<State> {
 pub fn random(target: Target) -> Result<State> {
     let config = config::load()?;
     let mut state = config::load_state()?;
+    let before = [state.wallpaper.clone(), state.lock.clone()];
     let result = (|| {
         let mut pool = groups(&config, &mut state);
         let first = pick(&mut pool, &mut state)?;
@@ -109,6 +149,9 @@ pub fn random(target: Target) -> Result<State> {
         let lock = apply(&second, Target::Lock, &mut state);
         wallpaper.and(lock)
     })();
+    if config.settings.delete_used && result.is_ok() {
+        discard_used(&config, before, &mut state);
+    }
     record(state, result)
 }
 
@@ -166,6 +209,24 @@ mod tests {
         assert_eq!(count_web(PickFrom::Local), 0);
         assert_eq!(count_web(PickFrom::Web), 400);
         assert_eq!(choose(local.clone(), vec![], PickFrom::Web)[0], local);
+    }
+
+    #[test]
+    fn used_web_pictures_come_back_only_when_nothing_else_is_left() {
+        let list =
+            |names: &[&str]| -> Vec<String> { names.iter().map(|n| n.to_string()).collect() };
+        let state = State {
+            wallpaper: Some("a".into()),
+            lock: Some("b".into()),
+            seen: list(&["b", "c"]),
+            ..State::default()
+        };
+        let web = list(&["a", "b", "c", "d"]);
+        assert_eq!(unused(web.clone(), &state, false), ["d"]);
+        assert_eq!(unused(web, &state, true), ["d"]);
+        let old = list(&["a", "b", "c"]);
+        assert!(unused(old.clone(), &state, false).is_empty());
+        assert_eq!(unused(old.clone(), &state, true), old);
     }
 
     #[test]

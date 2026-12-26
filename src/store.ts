@@ -19,6 +19,10 @@ const defaults = {
   pickFrom: "mix" as "mix" | "local" | "web",
   /** When to download new pictures from the sources that are on. */
   refresh: "daily" as "daily" | "login" | "manual",
+  /** How many downloaded pictures each source keeps. */
+  keepPerSource: 30,
+  /** Delete a downloaded picture once another one takes its place, and never download it again. */
+  deleteUsed: false,
   autoUpdate: true,
   lastUpdateCheck: 0,
 };
