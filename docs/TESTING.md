@@ -48,6 +48,6 @@ Trước mỗi bản phát hành, đi hết bảng này trên cả Ubuntu và Wi
 
 ## Chưa thử được
 
-- Phần riêng cho Windows (`platform/windows.rs`, chạy bộ cài mới) chưa chạy thật. Đợt đưa kho theo khuôn chung chỉ đổi ghi chú và định dạng ở đó. Trên máy viết mã mới kiểm được kiểu dữ liệu và clippy cho Windows; máy Windows của GitHub sẽ chạy test sau khi đẩy lên.
-- Bảng "Thử tận tay" chưa đi lại lần nào sau đợt đó: chưa mở cửa sổ, chưa đổi ảnh thật, chưa thử cập nhật từ 0.5.0 lên bản sau.
-- Workflow mới trên GitHub chưa chạy lần nào, kể cả phần tạo bản phát hành khi đẩy tag.
+- Trước bản 0.6.0 chủ dự án mới thử tận tay trên một máy Windows 11: tự đổi ảnh lúc đăng nhập (T01), giới hạn số ảnh và xoá ảnh đã dùng (T14, T15).
+- Các bước còn lại trong bảng "Thử tận tay" chưa đi lại sau đợt đưa kho theo khuôn chung, trong đó có nút Cập nhật (T12) và lịch tải mỗi ngày (T09).
+- Trên Ubuntu mới có test tự động, chưa thử tận tay bản 0.6.0.

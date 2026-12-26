@@ -2,7 +2,7 @@
 
 Mỗi dòng nói người dùng được gì, kèm mã yêu cầu. Bản mới nhất nằm trên cùng.
 
-## Chưa phát hành
+## 0.6.0
 
 - Chọn được mỗi nguồn trên mạng giữ bao nhiêu ảnh, từ 10 tới 100, và thấy ảnh tải về đang chiếm bao nhiêu chỗ (R16).
 - Bật được việc xoá ảnh từ mạng sau khi dùng: ảnh đó không hiện lại và không bị tải lại, app chỉ tải bù cho đủ số ảnh đã chọn (R17). Tắt sẵn.
