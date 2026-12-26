@@ -71,6 +71,11 @@ pub fn set_lock_support(_on: bool) -> Result<LockSupport> {
     Ok(LockSupport::Ready)
 }
 
+/// Tauri reports the path in its `\\?\` form, and Windows silently skips a Run entry written that way.
+fn login_command(exe: &Path) -> String {
+    format!("\"{}\" --shuffle", dunce::simplified(exe).display())
+}
+
 pub fn autostart() -> bool {
     CURRENT_USER
         .open(RUN)
@@ -82,7 +87,7 @@ pub fn set_autostart(on: bool) -> Result<()> {
     let key = CURRENT_USER.create(RUN)?;
     if on {
         let exe = tauri::utils::platform::current_exe()?;
-        key.set_string(NAME, format!("\"{}\" --shuffle", exe.display()))?;
+        key.set_string(NAME, login_command(&exe))?;
     } else if autostart() {
         key.remove_value(NAME)?;
     }
@@ -147,7 +152,7 @@ pub fn set_daily(on: bool) -> Result<()> {
         let mut file = tempfile::Builder::new().suffix(".xml").tempfile()?;
         // schtasks insists on UTF-16 with a byte order mark at the start.
         file.write_all(&[0xFF, 0xFE])?;
-        for unit in task_xml(&exe.to_string_lossy()).encode_utf16() {
+        for unit in task_xml(&dunce::simplified(&exe).to_string_lossy()).encode_utf16() {
             file.write_all(&unit.to_le_bytes())?;
         }
         // Close the file first, or schtasks cannot open it.
@@ -174,6 +179,17 @@ pub fn set_daily(on: bool) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn login_command_has_a_path_that_windows_runs() {
+        let command = r#""C:\My Apps\random-wallpaper.exe" --shuffle"#;
+        for exe in [
+            r"\\?\C:\My Apps\random-wallpaper.exe",
+            r"C:\My Apps\random-wallpaper.exe",
+        ] {
+            assert_eq!(login_command(Path::new(exe)), command);
+        }
+    }
 
     /// Only for build machines: really registers with the Task Scheduler and removes it again.
     #[test]

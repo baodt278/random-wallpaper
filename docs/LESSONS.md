@@ -5,6 +5,7 @@ Lỗi nào mất công tìm thì ghi một dòng. Lặp lại lần hai thì vi�
 | Chuyện gì xảy ra | Vì sao | Lần sau | Máy kiểm bằng |
 |---|---|---|---|
 | Nâng cấp lúc ứng dụng đang mở thì mục tự chạy bị ghi sai đường dẫn | Linux báo file đang chạy là "… (deleted)" | Lấy đường dẫn bằng `tauri::utils::platform::current_exe`, nó nhớ từ lúc khởi động | |
+| Windows bỏ qua mục tự chạy, không báo lỗi | `current_exe` của Tauri trả đường dẫn dạng `\\?\C:\…`, hàm đọc lệnh của Windows từ chối dạng này | Đưa qua `dunce::simplified` trước khi giao đường dẫn cho Windows. Xem mục có chạy không trong nhật ký Shell-Core/Operational, sự kiện 9707 | test trong `platform/windows.rs` |
 | GNOME 50 không hiện ảnh khoá đã đặt | Nó luôn lấy ảnh nền làm mờ, bỏ qua `org.gnome.desktop.screensaver` | Cần tiện ích đi kèm. Lên bản GNOME mới thì thử lại tiện ích | |
 | `gnome-extensions enable` từ chối tiện ích vừa chép vào | GNOME chỉ quét tiện ích lúc đăng nhập | Ghi thẳng vào danh sách bằng gsettings rồi nhắc đăng nhập lại | |
 | Đặt ảnh nền rồi mà màn hình vẫn một màu | `picture-options` đang là "none" | Đổi nó sang "zoom" khi đặt ảnh | |

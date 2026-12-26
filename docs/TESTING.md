@@ -19,7 +19,7 @@
 | Test trong `online/sources.rs` | R10, R13, C03, C05: đọc câu trả lời của từng trang, bỏ địa chỉ và tên file lạ |
 | Test trong `online/mod.rs` | R15, C05, C06: phần trăm chỉ tăng, giữ ảnh đang dùng, chỉ nhận ảnh vừa màn hình |
 | Test trong `platform/linux.rs` | R01, R06, R14: file tự chạy, danh sách tiện ích và bộ hẹn giờ viết đúng |
-| Test trong `platform/windows.rs` | R14: đăng ký rồi gỡ lịch thật trong Task Scheduler. Chỉ chạy trên máy Windows của GitHub |
+| Test trong `platform/windows.rs` | R01: lệnh tự chạy có đường dẫn Windows nhận. R14: đăng ký rồi gỡ lịch thật trong Task Scheduler. Chỉ chạy trên máy Windows của GitHub |
 | Test trong `update.rs` | R12: chỉ nhận bản mới hơn, đúng kho, có mã kiểm |
 
 Test không gọi mạng thật. Một trang ảnh đổi cách trả lời thì chỉ bước T07 mới phát hiện ra.

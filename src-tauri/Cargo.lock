@@ -2549,6 +2549,7 @@ version = "0.5.2"
 dependencies = [
  "anyhow",
  "dirs 6.0.0",
+ "dunce",
  "fastrand",
  "image",
  "percent-encoding",
