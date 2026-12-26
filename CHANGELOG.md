@@ -2,7 +2,7 @@
 
 Mỗi dòng nói người dùng được gì, kèm mã yêu cầu. Bản mới nhất nằm trên cùng.
 
-## Chưa phát hành
+## 0.5.3
 
 - Windows: ảnh tự đổi khi mở máy. Trước đây mục này bật mà Windows bỏ qua, không báo gì (R01). Người dùng cũ mở ứng dụng một lần sau khi cập nhật là mục tự chạy được ghi lại cho đúng.
 

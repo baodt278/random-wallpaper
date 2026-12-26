@@ -1,6 +1,6 @@
 [package]
 name = "random-wallpaper"
-version = "0.5.2"
+version = "0.5.3"
 description = "Random wallpaper and lock screen picture at every login, for Ubuntu and Windows 11"
 edition = "2021"
 
